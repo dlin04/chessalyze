@@ -38,6 +38,7 @@ export default function Home() {
     total: number;
   } | null>(null);
   const [analysisFailed, setAnalysisFailed] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [analyzedPositions, setAnalyzedPositions] = useState<
     PositionEvaluation[]
   >([]);
@@ -93,6 +94,7 @@ export default function Home() {
     setSelectedGame(game);
     setShowModal(false);
     setAnalysisFailed(false);
+    setSaveFailed(false);
     setAnalysisProgress({ status: "parsing", current: 0, total: 0 });
 
     let result;
@@ -123,15 +125,21 @@ export default function Home() {
             ? "0-1"
             : "½-½";
 
-      await storeAnalysis({
-        chessComUuid: game.uuid,
-        analyzedPositions: result.positions,
-        whitePlayer: game.white,
-        blackPlayer: game.black,
-        whitePlayerStats: result.whitePlayerStats,
-        blackPlayerStats: result.blackPlayerStats,
-        result: outcome,
-      });
+      try {
+        await storeAnalysis({
+          chessComUuid: game.uuid,
+          analyzedPositions: result.positions,
+          whitePlayer: game.white,
+          blackPlayer: game.black,
+          whitePlayerStats: result.whitePlayerStats,
+          blackPlayerStats: result.blackPlayerStats,
+          result: outcome,
+          playedAt: new Date(game.end_time * 1000),
+        });
+      } catch (error) {
+        console.error("Failed to save game:", error);
+        setSaveFailed(true);
+      }
     }
   };
 
@@ -219,6 +227,7 @@ export default function Home() {
     };
 
     setAnalysisFailed(false);
+    setSaveFailed(false);
     setSelectedGame(mockGame);
     setAnalyzedPositions(positions);
     setWhitePlayerStats(whiteStats);
@@ -319,6 +328,14 @@ export default function Home() {
                         </button>
                       </div>
                     </div>
+                  )}
+                  {saveFailed && (
+                    <p
+                      role="alert"
+                      className="bg-card border-interactive mb-4 rounded border px-4 py-2 text-sm"
+                    >
+                      Couldn&apos;t save this game to your history.
+                    </p>
                   )}
                   <AnalysisPanel
                     selectedGame={selectedGame}

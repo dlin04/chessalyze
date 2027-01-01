@@ -38,11 +38,12 @@ model Game {
   blackBlunder      Int
 
   result String
+  playedAt DateTime? // null for games saved before this column existed
   positions Position[]
   user      User?      @relation(fields: [userId], references: [id])
   userId    String?
 
-  @@unique([chessComUuid])
+  @@unique([userId, chessComUuid])
 }
 
 model Position {
@@ -57,4 +58,6 @@ model Position {
   evalValue Int
   bestMove       String
   classification String
+
+  @@unique([gameId, moveNumber])
 }
