@@ -7,7 +7,7 @@ import { analyze } from "@/lib/analyze";
 import { getGame } from "@/lib/chessComApi";
 import { fromChessCom, fromStored, reviewUrl } from "@/lib/review";
 import { getStockfish } from "@/lib/stockfish";
-import { Game, Review, StoredGame } from "@/types";
+import { Game, Review, ReviewGame } from "@/types";
 
 const OPENING: Review = {
   status: "opening",
@@ -88,7 +88,7 @@ export function useReview() {
     const update = begin(OPENING);
     try {
       if (await getSession()) {
-        const stored = (await getStored()).find((g) => g.chessComUuid === uuid);
+        const stored = await getStored(uuid);
         if (stored) {
           update(fromStored(stored));
           return;
@@ -115,21 +115,32 @@ export function useReview() {
     };
   }, [openFromUrl, begin]);
 
-  const openGame = (game: Game) => {
-    window.history.pushState(null, "", reviewUrl(fromChessCom(game)));
+  // Each review gets its own history entry. The marker tells close() that the
+  // entry before it is the game list.
+  const pushUrl = (game: ReviewGame, player: string) =>
+    window.history.pushState({ fromList: true }, "", reviewUrl(game, player));
+
+  const openGame = (game: Game, player: string) => {
+    pushUrl(fromChessCom(game), player);
     run(game, begin(OPENING));
   };
 
-  const openStored = (stored: StoredGame) => {
-    const next = fromStored(stored);
-    window.history.pushState(null, "", reviewUrl(next.game!));
-    begin(next);
+  const openSaved = (game: ReviewGame, player: string) => {
+    pushUrl(game, player);
+    openFromUrl();
   };
 
   const close = () => {
-    window.history.pushState(null, "", "/");
+    if (window.history.state?.fromList) {
+      window.history.back();
+      return;
+    }
+    // Opened from a link: show that player's games from the same month.
+    const params = new URLSearchParams(window.location.search);
+    params.delete("g");
+    window.history.pushState(null, "", `/?${params}`);
     begin(null);
   };
 
-  return { review, openGame, openStored, close };
+  return { review, openGame, openSaved, close };
 }

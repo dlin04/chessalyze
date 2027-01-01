@@ -5,13 +5,7 @@ import { useSession, signIn, signOut } from "next-auth/react";
 import { useState, useRef, useEffect } from "react";
 import GooglePng from "@/public/Google.png";
 
-interface AuthenticationProps {
-  handleShowPrevious: () => void;
-}
-
-export default function Authentication({
-  handleShowPrevious,
-}: AuthenticationProps) {
+export default function Authentication() {
   const { data: session } = useSession();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -60,15 +54,6 @@ export default function Authentication({
               </div>
               <button
                 onClick={() => {
-                  handleShowPrevious();
-                  setIsMenuOpen(false);
-                }}
-                className="hover:bg-background w-full cursor-pointer px-4 py-2.5 text-left text-sm transition-colors"
-              >
-                Previous Analyzed
-              </button>
-              <button
-                onClick={() => {
                   signOut();
                   setIsMenuOpen(false);
                 }}
@@ -86,7 +71,9 @@ export default function Authentication({
             className="hover:bg-background border-border flex cursor-pointer items-center gap-2 rounded-md border px-4 py-2.5 text-base font-medium transition-colors"
           >
             <Image src={GooglePng} alt="Google icon" className="h-6 w-6" />
-            Sign in with Google
+            <span>
+              Sign in<span className="max-sm:sr-only"> with Google</span>
+            </span>
           </button>
           <span
             data-tooltip-id="info-icon"
