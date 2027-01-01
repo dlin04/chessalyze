@@ -114,7 +114,6 @@ export default function Home() {
             : "½-½";
 
       await storeAnalysis({
-        userEmail: session.user.email,
         chessComUuid: game.uuid,
         analyzedPositions: result.positions,
         whitePlayer: game.white,
@@ -128,7 +127,7 @@ export default function Home() {
 
   const handleShowPrevious = async () => {
     if (session?.user?.email) {
-      const previousGames = await getStored(session.user.email);
+      const previousGames = await getStored();
       setPreviousGames(previousGames);
       setShowPreviousModal(true);
     }

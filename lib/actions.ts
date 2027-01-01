@@ -1,10 +1,11 @@
 "use server";
 
+import { getServerSession } from "next-auth";
+import { authOptions } from "./auth";
 import prisma from "./prisma";
 import { Player, PositionEvaluation, PlayerMoveStats } from "@/types";
 
 interface StoreAnalysisProps {
-  userEmail: string;
   chessComUuid: string;
   analyzedPositions: PositionEvaluation[];
   whitePlayer: Player;
@@ -14,8 +15,15 @@ interface StoreAnalysisProps {
   result: string;
 }
 
+// Server actions are public HTTP endpoints, so the user must come from the
+// session cookie, never from an argument. Not exported, so it isn't an action.
+async function requireUserEmail() {
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.email) throw new Error("Not signed in");
+  return session.user.email;
+}
+
 export async function storeAnalysis({
-  userEmail,
   chessComUuid,
   analyzedPositions,
   whitePlayer,
@@ -24,6 +32,8 @@ export async function storeAnalysis({
   blackPlayerStats,
   result,
 }: StoreAnalysisProps) {
+  const userEmail = await requireUserEmail();
+
   if (!whitePlayerStats || !blackPlayerStats) return;
 
   const user = await prisma.user.findUnique({
@@ -68,7 +78,9 @@ export async function storeAnalysis({
   });
 }
 
-export async function getStored(userEmail: string) {
+export async function getStored() {
+  const userEmail = await requireUserEmail();
+
   const user = await prisma.user.findUnique({
     where: { email: userEmail },
     include: {
