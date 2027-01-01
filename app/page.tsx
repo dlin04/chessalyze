@@ -37,6 +37,7 @@ export default function Home() {
     current: number;
     total: number;
   } | null>(null);
+  const [analysisFailed, setAnalysisFailed] = useState(false);
   const [analyzedPositions, setAnalyzedPositions] = useState<
     PositionEvaluation[]
   >([]);
@@ -91,11 +92,20 @@ export default function Home() {
   const handleGameSelect = async (game: Game) => {
     setSelectedGame(game);
     setShowModal(false);
+    setAnalysisFailed(false);
     setAnalysisProgress({ status: "parsing", current: 0, total: 0 });
 
-    const result = await analyze(game.pgn, (status, current, total) => {
-      setAnalysisProgress({ status, current, total });
-    });
+    let result;
+    try {
+      result = await analyze(game.pgn, (status, current, total) => {
+        setAnalysisProgress({ status, current, total });
+      });
+    } catch (error) {
+      console.error("Failed to analyze game:", error);
+      setAnalysisProgress(null);
+      setAnalysisFailed(true);
+      return;
+    }
 
     setAnalyzedPositions(result.positions);
     setWhitePlayerStats(result.whitePlayerStats);
@@ -123,6 +133,12 @@ export default function Home() {
         result: outcome,
       });
     }
+  };
+
+  const handleBackToGames = () => {
+    setAnalysisFailed(false);
+    setSelectedGame(null);
+    setShowModal(true);
   };
 
   const handleShowPrevious = async () => {
@@ -202,6 +218,7 @@ export default function Home() {
       eco: "",
     };
 
+    setAnalysisFailed(false);
     setSelectedGame(mockGame);
     setAnalyzedPositions(positions);
     setWhitePlayerStats(whiteStats);
@@ -282,6 +299,24 @@ export default function Home() {
                             )}
                           </>
                         )}
+                      </div>
+                    </div>
+                  )}
+                  {analysisFailed && (
+                    <div className="bg-background absolute inset-0 z-20 flex items-center justify-center rounded-lg">
+                      <div className="text-center" role="alert">
+                        <p className="text-foreground mb-2 text-xl font-semibold">
+                          Couldn&apos;t analyze this game
+                        </p>
+                        <p className="text-muted mb-4 text-sm">
+                          Chess960 and other variants aren&apos;t supported.
+                        </p>
+                        <button
+                          onClick={handleBackToGames}
+                          className="bg-card text-foreground border-interactive hover:bg-interactive cursor-pointer rounded border px-4 py-2 transition-colors"
+                        >
+                          Back to games
+                        </button>
                       </div>
                     </div>
                   )}

@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { Game, PositionEvaluation, PlayerMoveStats } from "@/types";
+import { toCentipawns } from "@/lib/analyze";
 import Best from "@/public/moveClassifications/best.png";
 import Great from "@/public/moveClassifications/great.png";
 import Good from "@/public/moveClassifications/good.png";
@@ -24,24 +25,17 @@ export default function Analysis({
   whitePlayerStats,
   blackPlayerStats,
 }: AnalysisProps) {
-  function getEvalPercent(
-    evaluation: PositionEvaluation["evaluation"] | undefined,
-  ) {
-    if (!evaluation) return 50;
-    let cp = 0;
-    if (evaluation.type === "cp") {
-      cp = evaluation.value;
-    } else if (evaluation.type === "mate") {
-      cp = evaluation.value > 0 ? 10000 : -10000;
-    }
-
+  function getEvalPercent(position: PositionEvaluation | undefined) {
+    if (!position) return 50;
+    const cp = toCentipawns(position.evaluation, position.fen);
     const clamped = Math.max(-1000, Math.min(1000, cp));
     return Math.round(((clamped + 1000) / 2000) * 100);
   }
 
   const isStartingPosition = currentMoveIndex === 0;
-  const currentEval = analyzedPositions[currentMoveIndex]?.evaluation;
-  const evalPercent = isStartingPosition ? 50 : getEvalPercent(currentEval);
+  const currentPosition = analyzedPositions[currentMoveIndex];
+  const currentEval = currentPosition?.evaluation;
+  const evalPercent = isStartingPosition ? 50 : getEvalPercent(currentPosition);
   let evalLabel = "";
   let evalLabelSide: "left" | "right" | null = null;
   let evalLabelColor = "text-black";
@@ -59,8 +53,14 @@ export default function Analysis({
         evalLabelSide = null;
       }
     } else if (currentEval.type === "mate") {
-      evalLabel = `#${currentEval.value}`;
-      if (currentEval.value > 0) {
+      const whiteWins = toCentipawns(currentEval, currentPosition.fen) > 0;
+      evalLabel =
+        currentEval.value !== 0
+          ? `#${currentEval.value}`
+          : whiteWins
+            ? "1-0"
+            : "0-1";
+      if (whiteWins) {
         evalLabelSide = "left";
         evalLabelColor = "text-black";
       } else {
