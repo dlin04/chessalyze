@@ -1,4 +1,3 @@
-export type AnalysisTab = "analysis" | "moves";
 export type ModalStep = "username" | "month" | "game";
 export type MoveClassification =
   | "best"
@@ -55,6 +54,25 @@ export interface Game {
   white: Player;
   black: Player;
   eco: string;
+}
+
+export interface ReviewGame {
+  uuid: string;
+  white: Pick<Player, "username" | "rating">;
+  black: Pick<Player, "username" | "rating">;
+  result: string;
+  timeControl: string;
+  playedAt: Date | null;
+}
+
+export interface Review {
+  status: "opening" | "analyzing" | "done" | "failed";
+  game: ReviewGame | null;
+  positions: PositionEvaluation[];
+  moveCount: number;
+  whiteStats: PlayerMoveStats | null;
+  blackStats: PlayerMoveStats | null;
+  save: "saving" | "saved" | "failed" | null;
 }
 
 export interface StoredPosition {

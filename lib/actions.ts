@@ -8,8 +8,8 @@ import { Player, PositionEvaluation, PlayerMoveStats } from "@/types";
 interface StoreAnalysisProps {
   chessComUuid: string;
   analyzedPositions: PositionEvaluation[];
-  whitePlayer: Player;
-  blackPlayer: Player;
+  whitePlayer: Pick<Player, "username" | "rating">;
+  blackPlayer: Pick<Player, "username" | "rating">;
   whitePlayerStats: PlayerMoveStats | null;
   blackPlayerStats: PlayerMoveStats | null;
   result: string;

@@ -6,7 +6,6 @@ import MonthStep from "./MonthStep";
 import GameStep from "./GameStep";
 
 interface SelectionModalProps {
-  isOpen: boolean;
   step: ModalStep;
   username: string;
   hasSubmitted: boolean;
@@ -20,7 +19,6 @@ interface SelectionModalProps {
 }
 
 export default function SelectionModal({
-  isOpen,
   step,
   username,
   hasSubmitted,
@@ -32,8 +30,6 @@ export default function SelectionModal({
   onGameSelect,
   onCancel,
 }: SelectionModalProps) {
-  if (!isOpen) return null;
-
   return (
     <div className="bg-background/80 absolute inset-0 z-10 flex items-center justify-center rounded-lg backdrop-blur-md">
       <div className="mx-4 w-full max-w-2xl">

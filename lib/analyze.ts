@@ -52,109 +52,90 @@ export function toCentipawns(
   return evaluation.value > 0 ? MATE_CP : -MATE_CP;
 }
 
-function classifyMove(cpLoss: number): MoveClassification {
-  if (cpLoss <= 20) return "great";
-  if (cpLoss <= 50) return "good";
-  if (cpLoss <= 100) return "inaccuracy";
-  if (cpLoss <= 300) return "mistake";
+// White's estimated chance of winning, from 0 to 1. This is Lichess's formula:
+// one pawn matters a lot in an equal game and little in a decided one.
+function whiteWinChance({ evaluation, fen }: PositionEvaluation): number {
+  return 1 / (1 + Math.exp(-0.00368208 * toCentipawns(evaluation, fen)));
+}
+
+// Uses Chess.com's published limits for how much winning chance a move loses.
+function classifyMove(chanceLost: number): MoveClassification {
+  if (chanceLost <= 0.02) return "great";
+  if (chanceLost <= 0.05) return "good";
+  if (chanceLost <= 0.1) return "inaccuracy";
+  if (chanceLost <= 0.2) return "mistake";
   return "blunder";
+}
+
+// Stockfish writes moves as "g1f3"; players read them as "Nf3".
+function toSan(chess: Chess, uciMove: string): string {
+  if (!uciMove) return "";
+  const san = chess.move(uciMove).san;
+  chess.undo();
+  return san;
+}
+
+// Plays one move on the board and rates it against the position before it.
+export async function evaluateMove(
+  chess: Chess,
+  san: string,
+  previous: PositionEvaluation,
+): Promise<PositionEvaluation & { classification: MoveClassification }> {
+  const move = chess.move(san);
+  const fen = chess.fen();
+  const evaluation = await evaluateForWhite(chess, 15);
+
+  const position = {
+    moveNumber: previous.moveNumber + 1,
+    move: move.san,
+    fen,
+    evaluation,
+    bestMoveSan: toSan(chess, evaluation.bestMove),
+  };
+  const change = whiteWinChance(position) - whiteWinChance(previous);
+  const chanceLost = move.color === "w" ? -change : change;
+
+  return {
+    ...position,
+    classification:
+      move.san === previous.bestMoveSan ? "best" : classifyMove(chanceLost),
+  };
 }
 
 export async function analyze(
   pgn: string,
-  onProgress?: (
-    status: "parsing" | "analyzing",
-    current: number,
-    total: number,
-  ) => void,
+  onProgress: (positions: PositionEvaluation[], moveCount: number) => void,
 ): Promise<{
   positions: PositionEvaluation[];
-  whitePlayerStats: PlayerMoveStats;
-  blackPlayerStats: PlayerMoveStats;
+  whiteStats: PlayerMoveStats;
+  blackStats: PlayerMoveStats;
 }> {
   const chess = new Chess();
   chess.loadPgn(pgn);
   const moves = chess.history();
-  const whitePlayerStats = emptyStats();
-  const blackPlayerStats = emptyStats();
-  const positions: (PositionEvaluation & {
-    classification?: MoveClassification;
-  })[] = [];
+  const whiteStats = emptyStats();
+  const blackStats = emptyStats();
 
   chess.reset();
-  const startEval = await evaluateForWhite(chess, 15);
-  positions.push({
+  const evaluation = await evaluateForWhite(chess, 15);
+  let latest: PositionEvaluation = {
     moveNumber: 0,
     move: null,
     fen: chess.fen(),
-    evaluation: startEval,
-    bestMoveSan: "e4",
-    classification: undefined,
-  });
+    evaluation,
+    bestMoveSan: toSan(chess, evaluation.bestMove),
+  };
+  const positions = [latest];
+  onProgress([...positions], moves.length);
 
-  let prevEval = startEval;
-  let prevFen = chess.fen();
-
-  onProgress?.("analyzing", 0, moves.length);
-  for (let i = 0; i < moves.length; i++) {
-    const moveObj = chess.move(moves[i]);
-    const evaluation = await evaluateForWhite(chess, 15);
-
-    const player = i % 2 === 0 ? "white" : "black";
-    const uciMove =
-      moveObj.from + moveObj.to + (moveObj.promotion ? moveObj.promotion : "");
-
-    let bestMoveSan = null;
-    if (evaluation.bestMove) {
-      const moveObj = chess.move({
-        from: evaluation.bestMove.slice(0, 2),
-        to: evaluation.bestMove.slice(2, 4),
-        promotion:
-          evaluation.bestMove.length > 4 ? evaluation.bestMove[4] : undefined,
-      });
-      bestMoveSan = moveObj ? moveObj.san : null;
-      if (moveObj) chess.undo();
-    }
-
-    let classification: MoveClassification | "best" = "best";
-    if (uciMove === prevEval.bestMove) {
-      if (player === "white") {
-        whitePlayerStats.best++;
-      } else {
-        blackPlayerStats.best++;
-      }
-      classification = "best";
-    } else {
-      const cpBefore = toCentipawns(prevEval, prevFen);
-      const cpAfter = toCentipawns(evaluation, chess.fen());
-      const cpLoss =
-        player === "white" ? cpBefore - cpAfter : cpAfter - cpBefore;
-      classification = classifyMove(cpLoss);
-
-      if (player === "white") {
-        whitePlayerStats[classification]++;
-      } else {
-        blackPlayerStats[classification]++;
-      }
-    }
-
-    positions.push({
-      moveNumber: i + 1,
-      move: moveObj.san,
-      fen: chess.fen(),
-      evaluation: evaluation,
-      bestMoveSan: bestMoveSan || "",
-      classification,
-    });
-
-    prevEval = evaluation;
-    prevFen = chess.fen();
-    onProgress?.("analyzing", i + 1, moves.length);
+  for (const san of moves) {
+    const stats = chess.turn() === "w" ? whiteStats : blackStats;
+    const position = await evaluateMove(chess, san, latest);
+    stats[position.classification]++;
+    positions.push(position);
+    latest = position;
+    onProgress([...positions], moves.length);
   }
 
-  return {
-    positions,
-    whitePlayerStats,
-    blackPlayerStats,
-  };
+  return { positions, whiteStats, blackStats };
 }
