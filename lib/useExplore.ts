@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Chess, Move } from "chess.js";
+import { Chess, Move, PieceSymbol } from "chess.js";
 import { evaluateMove } from "@/lib/analyze";
 import { getStockfish } from "@/lib/stockfish";
 import { PositionEvaluation } from "@/types";
@@ -44,13 +44,12 @@ export function useExplore(positions: PositionEvaluation[]) {
   };
 
   // Returns whether the move is legal, which tells the board to keep it.
-  const play = (from: string, to: string): boolean => {
+  const play = (from: string, to: string, promotion?: PieceSymbol): boolean => {
     if (isRating) return false;
     const previous = path[index];
     let move: Move;
     try {
-      // "promotion" is ignored unless a pawn reaches the last row.
-      move = new Chess(previous.fen).move({ from, to, promotion: "q" });
+      move = new Chess(previous.fen).move({ from, to, promotion });
     } catch {
       return false;
     }

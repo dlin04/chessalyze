@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Chess } from "chess.js";
+import { Chess, PieceSymbol, Square } from "chess.js";
 import { Chessboard } from "react-chessboard";
 import {
   ArrowUpDown,
@@ -12,6 +12,7 @@ import {
 import { toCentipawns } from "@/lib/analyze";
 import { formatEvaluation } from "@/lib/review";
 import { PositionEvaluation, ReviewGame } from "@/types";
+import PromotionPicker from "./PromotionPicker";
 
 const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
@@ -21,7 +22,7 @@ interface ReviewBoardProps {
   index: number;
   // Missing while the game is still being analyzed.
   onIndexChange?: (index: number) => void;
-  onMove?: (from: string, to: string) => boolean;
+  onMove?: (from: string, to: string, promotion?: PieceSymbol) => boolean;
 }
 
 function highlightMove(positions: PositionEvaluation[], index: number) {
@@ -84,8 +85,29 @@ export default function ReviewBoard({
   onMove,
 }: ReviewBoardProps) {
   const [flipped, setFlipped] = useState(false);
+  // A pawn move waiting for the user to choose a piece.
+  const [promotion, setPromotion] = useState<{
+    fen: string;
+    from: string;
+    to: string;
+  } | null>(null);
   const position = positions[index];
   const last = positions.length - 1;
+
+  // Stepping to another position abandons the choice.
+  if (promotion && promotion.fen !== position?.fen) setPromotion(null);
+
+  const handleDrop = (from: string, to: string | null): boolean => {
+    if (!position || !onMove || !to) return false;
+    const isPromotion = new Chess(position.fen)
+      .moves({ square: from as Square, verbose: true })
+      .some((move) => move.to === to && move.promotion);
+    if (isPromotion) {
+      setPromotion({ fen: position.fen, from, to });
+      return false;
+    }
+    return onMove(from, to);
+  };
 
   // White's share of the bar. Ten pawns ahead fills it.
   const cp = position ? toCentipawns(position.evaluation, position.fen) : 0;
@@ -117,7 +139,7 @@ export default function ReviewBoard({
             </span>
           )}
         </div>
-        <div className="min-w-0 flex-1">
+        <div className="relative min-w-0 flex-1">
           <Chessboard
             options={{
               position: position?.fen ?? START_FEN,
@@ -127,9 +149,19 @@ export default function ReviewBoard({
               canDragPiece: ({ piece }) =>
                 piece.pieceType[0] === position?.fen.split(" ")[1],
               onPieceDrop: ({ sourceSquare, targetSquare }) =>
-                !!targetSquare && !!onMove?.(sourceSquare, targetSquare),
+                handleDrop(sourceSquare, targetSquare),
             }}
           />
+          {promotion && onMove && (
+            <PromotionPicker
+              color={promotion.fen.split(" ")[1]}
+              onPick={(piece) => {
+                setPromotion(null);
+                onMove(promotion.from, promotion.to, piece);
+              }}
+              onCancel={() => setPromotion(null)}
+            />
+          )}
         </div>
       </div>
       <PlayerName
