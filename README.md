@@ -12,7 +12,7 @@ Chessalyze uses the Stockfish chess engine (running in a Web Worker) to analyze 
    - **Value**: Numeric score (see below)
    - **Depth**: How deep the engine searched
    - **Best Move**: The move Stockfish recommends
-5. **Move Comparison**: The user's move is compared to Stockfish's best move. The difference in evaluation ("centipawn loss") is used to classify the move.
+5. **Move Comparison**: The user's move is compared to Stockfish's best move. The drop in winning chance is used to classify the move.
 6. **Progress Tracking**: The UI shows progress as each move is analyzed, with a progress bar and move counter.
 
 ## What is a Centipawn (cp)?
@@ -24,16 +24,20 @@ Chessalyze uses the Stockfish chess engine (running in a Web Worker) to analyze 
 
 ## Move Classification Logic
 
-Each move is classified based on the centipawn loss compared to Stockfish's best move:
+Each evaluation is turned into a chance of winning, using [Lichess's formula](https://github.com/lichess-org/scalachess/blob/master/core/src/main/scala/eval.scala):
 
-| Classification | Centipawn Loss (cp)      |
+`chance = 1 / (1 + e^(-0.00368208 × cp))`
+
+A move is classified by how much of that chance the player lost, using [Chess.com's published limits](https://support.chess.com/en/articles/8572705-how-are-moves-classified-what-is-a-blunder-or-brilliant-etc). So losing a pawn in an equal game counts for much more than losing one when already winning by nine.
+
+| Classification | Winning chance lost      |
 | -------------- | ------------------------ |
 | Best           | matches stockfish output |
-| Great          | ≤ 20                     |
-| Good           | ≤ 50                     |
-| Inaccuracy     | ≤ 100                    |
-| Mistake        | ≤ 300                    |
-| Blunder        | > 300                    |
+| Great          | ≤ 2%                     |
+| Good           | ≤ 5%                     |
+| Inaccuracy     | ≤ 10%                    |
+| Mistake        | ≤ 20%                    |
+| Blunder        | > 20%                    |
 
 - **Best**: User played the engine's top move.
 - **Great/Good**: User's move is nearly as strong as the best move.

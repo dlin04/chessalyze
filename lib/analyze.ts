@@ -52,11 +52,18 @@ export function toCentipawns(
   return evaluation.value > 0 ? MATE_CP : -MATE_CP;
 }
 
-function classifyMove(cpLoss: number): MoveClassification {
-  if (cpLoss <= 20) return "great";
-  if (cpLoss <= 50) return "good";
-  if (cpLoss <= 100) return "inaccuracy";
-  if (cpLoss <= 300) return "mistake";
+// White's estimated chance of winning, from 0 to 1. This is Lichess's formula:
+// one pawn matters a lot in an equal game and little in a decided one.
+function whiteWinChance({ evaluation, fen }: PositionEvaluation): number {
+  return 1 / (1 + Math.exp(-0.00368208 * toCentipawns(evaluation, fen)));
+}
+
+// Uses Chess.com's published limits for how much winning chance a move loses.
+function classifyMove(chanceLost: number): MoveClassification {
+  if (chanceLost <= 0.02) return "great";
+  if (chanceLost <= 0.05) return "good";
+  if (chanceLost <= 0.1) return "inaccuracy";
+  if (chanceLost <= 0.2) return "mistake";
   return "blunder";
 }
 
@@ -78,19 +85,20 @@ export async function evaluateMove(
   const fen = chess.fen();
   const evaluation = await evaluateForWhite(chess, 15);
 
-  const change =
-    toCentipawns(evaluation, fen) -
-    toCentipawns(previous.evaluation, previous.fen);
-  const cpLoss = move.color === "w" ? -change : change;
-
-  return {
+  const position = {
     moveNumber: previous.moveNumber + 1,
     move: move.san,
     fen,
     evaluation,
     bestMoveSan: toSan(chess, evaluation.bestMove),
+  };
+  const change = whiteWinChance(position) - whiteWinChance(previous);
+  const chanceLost = move.color === "w" ? -change : change;
+
+  return {
+    ...position,
     classification:
-      move.san === previous.bestMoveSan ? "best" : classifyMove(cpLoss),
+      move.san === previous.bestMoveSan ? "best" : classifyMove(chanceLost),
   };
 }
 
