@@ -50,6 +50,12 @@ export default function PreviousAnalyzedModal({
                           {blackPlayerRating})
                         </div>
                         <div className="text-muted text-sm">
+                          {game.playedAt &&
+                            `${game.playedAt.toLocaleDateString("en-US", {
+                              month: "short",
+                              day: "numeric",
+                              year: "numeric",
+                            })} • `}
                           {game.positions?.length || 0} positions analyzed
                         </div>
                       </div>

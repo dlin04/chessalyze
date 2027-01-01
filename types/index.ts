@@ -88,6 +88,7 @@ export interface StoredGame {
   blackMistake: number;
   blackBlunder: number;
   result: string;
+  playedAt: Date | null;
   positions: StoredPosition[];
   userId?: string | null;
 }

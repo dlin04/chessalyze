@@ -13,6 +13,7 @@ interface StoreAnalysisProps {
   whitePlayerStats: PlayerMoveStats | null;
   blackPlayerStats: PlayerMoveStats | null;
   result: string;
+  playedAt: Date;
 }
 
 // Server actions are public HTTP endpoints, so the user must come from the
@@ -31,6 +32,7 @@ export async function storeAnalysis({
   whitePlayerStats,
   blackPlayerStats,
   result,
+  playedAt,
 }: StoreAnalysisProps) {
   const userEmail = await requireUserEmail();
 
@@ -42,40 +44,49 @@ export async function storeAnalysis({
 
   if (!user) throw new Error("User not found");
 
-  await prisma.game.create({
-    data: {
-      userId: user.id,
-      chessComUuid: chessComUuid,
-      whitePlayerName: whitePlayer.username,
-      whitePlayerRating: whitePlayer.rating,
-      whiteBest: whitePlayerStats.best,
-      whiteGreat: whitePlayerStats.great,
-      whiteGood: whitePlayerStats.good,
-      whiteInaccuracy: whitePlayerStats.inaccuracy,
-      whiteMistake: whitePlayerStats.mistake,
-      whiteBlunder: whitePlayerStats.blunder,
-      blackPlayerName: blackPlayer.username,
-      blackPlayerRating: blackPlayer.rating,
-      blackBest: blackPlayerStats.best,
-      blackGreat: blackPlayerStats.great,
-      blackGood: blackPlayerStats.good,
-      blackInaccuracy: blackPlayerStats.inaccuracy,
-      blackMistake: blackPlayerStats.mistake,
-      blackBlunder: blackPlayerStats.blunder,
-      result: result,
-      positions: {
-        create: analyzedPositions.map((pos) => ({
-          moveNumber: pos.moveNumber,
-          move: pos.move,
-          fen: pos.fen,
-          evalType: pos.evaluation.type,
-          evalValue: pos.evaluation.value,
-          bestMove: pos.bestMoveSan,
-          classification: pos.classification || "best",
-        })),
-      },
+  const key = { userId: user.id, chessComUuid };
+  const game = {
+    whitePlayerName: whitePlayer.username,
+    whitePlayerRating: whitePlayer.rating,
+    whiteBest: whitePlayerStats.best,
+    whiteGreat: whitePlayerStats.great,
+    whiteGood: whitePlayerStats.good,
+    whiteInaccuracy: whitePlayerStats.inaccuracy,
+    whiteMistake: whitePlayerStats.mistake,
+    whiteBlunder: whitePlayerStats.blunder,
+    blackPlayerName: blackPlayer.username,
+    blackPlayerRating: blackPlayer.rating,
+    blackBest: blackPlayerStats.best,
+    blackGreat: blackPlayerStats.great,
+    blackGood: blackPlayerStats.good,
+    blackInaccuracy: blackPlayerStats.inaccuracy,
+    blackMistake: blackPlayerStats.mistake,
+    blackBlunder: blackPlayerStats.blunder,
+    result,
+    playedAt,
+    positions: {
+      create: analyzedPositions.map((pos) => ({
+        moveNumber: pos.moveNumber,
+        move: pos.move,
+        fen: pos.fen,
+        evalType: pos.evaluation.type,
+        evalValue: pos.evaluation.value,
+        bestMove: pos.bestMoveSan,
+        classification: pos.classification || "best",
+      })),
     },
-  });
+  };
+
+  // Analyzing a game again replaces the earlier result. Both steps run in one
+  // transaction, so a failure can't leave a game without its positions.
+  await prisma.$transaction([
+    prisma.position.deleteMany({ where: { game: key } }),
+    prisma.game.upsert({
+      where: { userId_chessComUuid: key },
+      create: { ...key, ...game },
+      update: game,
+    }),
+  ]);
 }
 
 export async function getStored() {
@@ -85,8 +96,9 @@ export async function getStored() {
     where: { email: userEmail },
     include: {
       analyzedGames: {
+        orderBy: { playedAt: { sort: "desc", nulls: "last" } },
         include: {
-          positions: true,
+          positions: { orderBy: { moveNumber: "asc" } },
         },
       },
     },
