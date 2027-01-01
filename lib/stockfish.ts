@@ -7,7 +7,10 @@ class StockfishEngine {
 
   async init(): Promise<void> {
     return new Promise((resolve, reject) => {
-      this.worker = new Worker("/stockfish/stockfish.js");
+      // Loads the .wasm file of the same name from the same folder.
+      this.worker = new Worker(
+        "/stockfish/stockfish-17.1-lite-single-03e3232.js",
+      );
       this.worker.onerror = (error) => {
         reject(error);
       };
