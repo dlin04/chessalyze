@@ -21,6 +21,7 @@ interface ReviewBoardProps {
   index: number;
   // Missing while the game is still being analyzed.
   onIndexChange?: (index: number) => void;
+  onMove?: (from: string, to: string) => boolean;
 }
 
 function highlightMove(positions: PositionEvaluation[], index: number) {
@@ -80,6 +81,7 @@ export default function ReviewBoard({
   positions,
   index,
   onIndexChange,
+  onMove,
 }: ReviewBoardProps) {
   const [flipped, setFlipped] = useState(false);
   const position = positions[index];
@@ -121,7 +123,11 @@ export default function ReviewBoard({
               position: position?.fen ?? START_FEN,
               boardOrientation: flipped ? "black" : "white",
               squareStyles: highlightMove(positions, index),
-              allowDragging: false,
+              allowDragging: !!onMove,
+              canDragPiece: ({ piece }) =>
+                piece.pieceType[0] === position?.fen.split(" ")[1],
+              onPieceDrop: ({ sourceSquare, targetSquare }) =>
+                !!targetSquare && !!onMove?.(sourceSquare, targetSquare),
             }}
           />
         </div>
