@@ -1,11 +1,11 @@
 import { useEffect, useRef } from "react";
-import Image from "next/image";
 import { PositionEvaluation } from "@/types";
-import { RATINGS } from "./ratings";
+import MoveButton from "./MoveButton";
 
 interface MoveListProps {
   positions: PositionEvaluation[];
-  index: number;
+  // Null while the board shows a move that isn't in the game.
+  index: number | null;
   onIndexChange: (index: number) => void;
 }
 
@@ -21,7 +21,7 @@ export default function MoveList({
   useEffect(() => {
     const list = listRef.current;
     const current = list?.querySelector<HTMLElement>("[aria-current]");
-    if (!list) return;
+    if (!list || index === null) return;
     list.scrollTop = current
       ? current.offsetTop - (list.clientHeight - current.clientHeight) / 2
       : 0;
@@ -30,18 +30,13 @@ export default function MoveList({
   const renderMove = (moveIndex: number) => {
     const position = positions[moveIndex];
     if (!position) return <span className="flex-1" />;
-    const rating = RATINGS[position.classification ?? "best"];
-    const isCurrent = moveIndex === index;
     return (
-      <button
-        type="button"
-        aria-current={isCurrent || undefined}
+      <MoveButton
+        position={position}
+        isCurrent={moveIndex === index}
         onClick={() => onIndexChange(moveIndex)}
-        className={`flex min-h-11 flex-1 cursor-pointer items-center gap-2 rounded-md px-2.5 text-left font-medium lg:min-h-9 ${isCurrent ? "bg-status-engine text-background" : "hover:bg-interactive"}`}
-      >
-        <Image src={rating.icon} alt={rating.label} width={20} height={20} />
-        {position.move}
-      </button>
+        className="flex-1"
+      />
     );
   };
 

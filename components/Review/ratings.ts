@@ -1,3 +1,4 @@
+import { PositionEvaluation } from "@/types";
 import Best from "@/public/moveClassifications/best.png";
 import Great from "@/public/moveClassifications/great.png";
 import Good from "@/public/moveClassifications/good.png";
@@ -13,3 +14,8 @@ export const RATINGS = {
   mistake: { name: "Mistake", label: "Mistake", icon: Mistake },
   blunder: { name: "Blunder", label: "Blunder", icon: Blunder },
 };
+
+// "6. Bg5" for White and "6... Be7" for Black.
+export function moveLabel({ moveNumber, move }: PositionEvaluation): string {
+  return `${Math.ceil(moveNumber / 2)}${moveNumber % 2 ? "." : "..."} ${move}`;
+}

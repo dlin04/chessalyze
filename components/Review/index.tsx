@@ -5,9 +5,11 @@ import Image from "next/image";
 import { signIn, useSession } from "next-auth/react";
 import { Check, ChevronLeft } from "lucide-react";
 import { formatEvaluation } from "@/lib/review";
+import { useExplore } from "@/lib/useExplore";
 import { MoveClassification, PositionEvaluation, Review } from "@/types";
+import ExploredLine from "./ExploredLine";
 import MoveList from "./MoveList";
-import { RATINGS } from "./ratings";
+import { moveLabel, RATINGS } from "./ratings";
 import ReviewBoard from "./ReviewBoard";
 
 interface ReviewScreenProps {
@@ -93,15 +95,18 @@ function CopyLink() {
 function CurrentMove({
   positions,
   index,
+  isRating,
 }: {
   positions: PositionEvaluation[];
   index: number;
+  isRating: boolean;
 }) {
   const position = positions[index];
-  const rating = index > 0 && RATINGS[position.classification ?? "best"];
+  const rating =
+    index > 0 && position.classification && RATINGS[position.classification];
   const better = positions[index - 1]?.bestMoveSan;
   const showBetter =
-    better && better !== position.move && position.classification !== "best";
+    rating && better && better !== position.move && rating !== RATINGS.best;
 
   return (
     <section
@@ -111,12 +116,14 @@ function CurrentMove({
       {rating && <Image src={rating.icon} alt="" width={44} height={44} />}
       <div className="min-w-0 flex-1">
         <p className="text-xl font-bold">
-          {rating
-            ? `${Math.ceil(index / 2)}${index % 2 ? "." : "..."} ${position.move}`
-            : "Starting position"}
+          {index > 0 ? moveLabel(position) : "Starting position"}
         </p>
         <p className="text-soft">
-          {rating ? rating.label : "Step through the moves to begin"}
+          {isRating
+            ? "Rating your move…"
+            : rating
+              ? rating.label
+              : "Step through the moves, or move a piece to try your own"}
           {showBetter && (
             <>
               , best was <strong className="text-foreground">{better}</strong>
@@ -125,7 +132,7 @@ function CurrentMove({
         </p>
       </div>
       <p className="text-xl font-bold tabular-nums">
-        {formatEvaluation(position)}
+        {!isRating && formatEvaluation(position)}
       </p>
     </section>
   );
@@ -206,22 +213,25 @@ function Progress({
 
 export default function ReviewScreen({ review, onClose }: ReviewScreenProps) {
   const { status, game, positions } = review;
-  const [selected, setSelected] = useState(0);
+  const explore = useExplore(positions);
   const isDone = status === "done";
   const last = positions.length - 1;
   // While analyzing, the board follows the newest position.
-  const index = isDone ? selected : Math.max(0, last);
+  const index = isDone ? explore.index : Math.max(0, last);
+  const inLine = !!explore.line && index > explore.line.start;
 
   useEffect(() => {
     if (!isDone) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.altKey || event.ctrlKey || event.metaKey) return;
-      if (event.key === "ArrowLeft") setSelected((i) => Math.max(0, i - 1));
-      if (event.key === "ArrowRight") setSelected((i) => Math.min(last, i + 1));
+      if (event.key === "ArrowLeft" && index > 0) explore.goTo(index - 1);
+      if (event.key === "ArrowRight" && index < explore.path.length - 1) {
+        explore.goTo(index + 1);
+      }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isDone, last]);
+  });
 
   return (
     <main className="mx-auto flex max-w-[1180px] flex-col gap-3 pt-2 pb-8 lg:gap-4 lg:px-6 lg:pt-5">
@@ -270,19 +280,37 @@ export default function ReviewScreen({ review, onClose }: ReviewScreenProps) {
           <div className="w-full max-w-[640px] justify-self-center lg:max-w-[clamp(360px,calc(100dvh-290px),640px)] lg:justify-self-end">
             <ReviewBoard
               game={game}
-              positions={positions}
+              positions={explore.path}
               index={index}
-              onIndexChange={isDone ? setSelected : undefined}
+              onIndexChange={isDone ? explore.goTo : undefined}
+              onMove={isDone && !explore.isRating ? explore.play : undefined}
             />
           </div>
           <div className="flex min-w-0 flex-col gap-3 px-3 lg:px-0">
             {isDone ? (
               <>
-                <CurrentMove positions={positions} index={index} />
+                <CurrentMove
+                  positions={explore.path}
+                  index={index}
+                  isRating={explore.isRating}
+                />
+                {explore.failed && (
+                  <p role="alert" className="px-2 text-red-300">
+                    Couldn&apos;t rate that move. Try again.
+                  </p>
+                )}
+                {explore.line && (
+                  <ExploredLine
+                    moves={explore.line.moves}
+                    index={index}
+                    onIndexChange={explore.goTo}
+                    onClose={() => explore.goToGameMove(explore.line!.start)}
+                  />
+                )}
                 <MoveList
                   positions={positions}
-                  index={index}
-                  onIndexChange={setSelected}
+                  index={inLine ? null : index}
+                  onIndexChange={explore.goToGameMove}
                 />
                 <Totals review={review} />
               </>
