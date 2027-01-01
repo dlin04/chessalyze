@@ -10,6 +10,7 @@ import {
   LucideIcon,
 } from "lucide-react";
 import { toCentipawns } from "@/lib/analyze";
+import { formatEvaluation } from "@/lib/review";
 import { PositionEvaluation, ReviewGame } from "@/types";
 
 const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -87,6 +88,9 @@ export default function ReviewBoard({
   // White's share of the bar. Ten pawns ahead fills it.
   const cp = position ? toCentipawns(position.evaluation, position.fen) : 0;
   const whiteShare = Math.max(0, Math.min(100, 50 + cp / 20));
+  // The label sits at the leading side's end, so it is always on its colour.
+  const whiteLeads = cp >= 0;
+  const labelAtBottom = whiteLeads !== flipped;
 
   return (
     <div className="flex flex-col gap-2">
@@ -97,12 +101,19 @@ export default function ReviewBoard({
       <div className="flex gap-1.5 lg:gap-3">
         <div
           aria-hidden="true"
-          className={`flex w-3 shrink-0 overflow-hidden bg-black lg:w-6 lg:rounded ${flipped ? "flex-col" : "flex-col-reverse"}`}
+          className={`relative flex w-8 shrink-0 overflow-hidden bg-black lg:w-10 lg:rounded ${flipped ? "flex-col" : "flex-col-reverse"}`}
         >
           <div
             className="bg-white transition-[height] duration-200"
             style={{ height: `${whiteShare}%` }}
           />
+          {position && (
+            <span
+              className={`absolute inset-x-0 text-center text-[10px] font-semibold tabular-nums lg:text-xs ${labelAtBottom ? "bottom-1.5" : "top-1.5"} ${whiteLeads ? "text-black" : "text-white"}`}
+            >
+              {formatEvaluation(position)}
+            </span>
+          )}
         </div>
         <div className="min-w-0 flex-1">
           <Chessboard

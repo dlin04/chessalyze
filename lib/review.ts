@@ -6,6 +6,7 @@ import {
   ReviewGame,
   StoredGame,
 } from "@/types";
+import { toCentipawns } from "./analyze";
 
 // "180+2" and "blitz" become "3 min + 2 blitz". Daily games have no clock.
 function formatTimeControl(game: Game): string {
@@ -98,4 +99,14 @@ export function reviewUrl(game: ReviewGame): string {
     params.set("m", `${year}/${month}`);
   }
   return `/?${params}`;
+}
+
+// Pawns from White's side ("+0.3"), moves to mate ("#3"), or the result.
+export function formatEvaluation({ evaluation, fen }: PositionEvaluation) {
+  if (evaluation.type === "mate") {
+    if (evaluation.value !== 0) return `#${evaluation.value}`;
+    return toCentipawns(evaluation, fen) > 0 ? "1-0" : "0-1";
+  }
+  const pawns = (evaluation.value / 100).toFixed(1);
+  return evaluation.value > 0 ? `+${pawns}` : pawns;
 }

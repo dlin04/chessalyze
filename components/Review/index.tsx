@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import { signIn, useSession } from "next-auth/react";
 import { Check, ChevronLeft } from "lucide-react";
-import { toCentipawns } from "@/lib/analyze";
+import { formatEvaluation } from "@/lib/review";
 import { MoveClassification, PositionEvaluation, Review } from "@/types";
 import MoveList from "./MoveList";
 import { RATINGS } from "./ratings";
@@ -17,15 +17,6 @@ interface ReviewScreenProps {
 
 const SECONDARY_BUTTON =
   "border-border hover:bg-interactive flex min-h-11 cursor-pointer items-center rounded-lg border px-4 font-semibold transition-colors";
-
-function formatEvaluation({ evaluation, fen }: PositionEvaluation) {
-  if (evaluation.type === "mate") {
-    if (evaluation.value !== 0) return `#${evaluation.value}`;
-    return toCentipawns(evaluation, fen) > 0 ? "1-0" : "0-1";
-  }
-  const pawns = (evaluation.value / 100).toFixed(1);
-  return evaluation.value > 0 ? `+${pawns}` : pawns;
-}
 
 function Title({ game }: { game: NonNullable<Review["game"]> }) {
   const white = game.white.username;
