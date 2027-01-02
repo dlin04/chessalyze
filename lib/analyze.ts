@@ -10,6 +10,10 @@ import {
 
 const MATE_CP = 10000;
 
+// The engine often loses sight of longer checkmates that are still there, so
+// only short ones count as missed.
+const LONGEST_MISSED_MATE = 5;
+
 type RatedPosition = PositionEvaluation & {
   classification: MoveClassification;
 };
@@ -20,6 +24,7 @@ export function emptyStats(): PlayerMoveStats {
     best: 0,
     great: 0,
     good: 0,
+    miss: 0,
     inaccuracy: 0,
     mistake: 0,
     blunder: 0,
@@ -79,8 +84,32 @@ function engineRating(
   position: PositionEvaluation,
 ): MoveClassification {
   if (position.move === previous.bestMoveSan) return "best";
+  const side = previous.fen.split(" ")[1] === "w" ? 1 : -1;
   const change = whiteWinChance(position) - whiteWinChance(previous);
-  return classifyMove(previous.fen.split(" ")[1] === "w" ? -change : change);
+  const rating = classifyMove(-change * side);
+
+  // A player who is far ahead loses little winning chance by letting a
+  // checkmate go, so that needs its own check.
+  const isWeak = rating === "mistake" || rating === "blunder";
+  return !isWeak && missedMate(previous, position, side) ? "miss" : rating;
+}
+
+// Whether the player had a short forced checkmate and no longer has one. The
+// side is 1 for White and -1 for Black.
+function missedMate(
+  previous: PositionEvaluation,
+  position: PositionEvaluation,
+  side: number,
+): boolean {
+  const { type, value } = previous.evaluation;
+  const mateIn = value * side;
+  if (type !== "mate" || mateIn <= 0 || mateIn > LONGEST_MISSED_MATE) {
+    return false;
+  }
+  const stillMates =
+    position.evaluation.type === "mate" &&
+    toCentipawns(position.evaluation, position.fen) * side > 0;
+  return !stillMates;
 }
 
 // Rates the move that led from one evaluated position to the next. Moves that

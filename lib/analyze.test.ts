@@ -100,6 +100,46 @@ describe("rating a move", () => {
   });
 });
 
+describe("missing a checkmate", () => {
+  // White had a forced checkmate; "after" is what is left for White.
+  const rateAfterMate = (
+    mateIn: number,
+    after: number,
+    type: "cp" | "mate" = "cp",
+  ) => [
+    ratePosition(
+      position(WHITE_TO_MOVE, mateIn, null, "mate"),
+      position(BLACK_TO_MOVE, after, "Kf2", type),
+    ),
+    ratePosition(
+      position(BLACK_TO_MOVE, -mateIn, null, "mate"),
+      position(WHITE_TO_MOVE, -after, "Kf7", type),
+    ),
+  ];
+
+  test("letting a short one go while far ahead is a miss", () => {
+    expect(rateAfterMate(1, 870)).toEqual(["miss", "miss"]);
+    expect(rateAfterMate(5, 1800)).toEqual(["miss", "miss"]);
+  });
+
+  test("a long one doesn't count", () => {
+    expect(rateAfterMate(6, 870)).toEqual(["good", "good"]);
+  });
+
+  test("a slower checkmate is not a miss", () => {
+    expect(rateAfterMate(2, 4, "mate")).toEqual(["great", "great"]);
+  });
+
+  test("throwing away the whole lead is still a blunder", () => {
+    expect(rateAfterMate(2, 0)).toEqual(["blunder", "blunder"]);
+    expect(rateAfterMate(2, -3, "mate")).toEqual(["blunder", "blunder"]);
+  });
+
+  test("the opponent's checkmate is not yours to miss", () => {
+    expect(rateAfterMate(-3, -870)).toEqual(["great", "great"]);
+  });
+});
+
 describe("book moves", () => {
   const openings = { [openingKey(BLACK_TO_MOVE)]: "Test Opening" };
   const rate = (lost: number, named = openings) =>
