@@ -69,7 +69,8 @@ export interface ReviewGame {
 }
 
 export interface Review {
-  status: "opening" | "analyzing" | "done" | "failed";
+  // "unsupported" is a chess variant, where trying again won't help.
+  status: "opening" | "analyzing" | "done" | "failed" | "unsupported";
   game: ReviewGame | null;
   positions: PositionEvaluation[];
   moveCount: number;

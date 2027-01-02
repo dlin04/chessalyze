@@ -6,7 +6,7 @@ import ReviewScreen from "@/components/Review";
 import { useReview } from "@/lib/useReview";
 
 export default function Home() {
-  const { review, openGame, openSaved, close } = useReview();
+  const { review, openGame, openSaved, retry, close } = useReview();
 
   return (
     <div className="bg-background min-h-screen">
@@ -16,7 +16,12 @@ export default function Home() {
       </header>
 
       {review && (
-        <ReviewScreen key={review.game?.uuid} review={review} onClose={close} />
+        <ReviewScreen
+          key={review.game?.uuid}
+          review={review}
+          onRetry={retry}
+          onClose={close}
+        />
       )}
       {/* Stays loaded behind a review, so going back is instant. */}
       <FindGame

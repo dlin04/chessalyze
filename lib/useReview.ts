@@ -50,7 +50,7 @@ export function useReview() {
         );
       } catch (error) {
         console.error("Failed to analyze game:", error);
-        update({ status: "failed" });
+        update({ status: source.rules === "chess" ? "failed" : "unsupported" });
         return;
       }
       if (!update({ ...result, status: "done" })) return;
@@ -142,5 +142,5 @@ export function useReview() {
     begin(null);
   };
 
-  return { review, openGame, openSaved, close };
+  return { review, openGame, openSaved, retry: openFromUrl, close };
 }
