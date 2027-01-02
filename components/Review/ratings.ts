@@ -22,14 +22,14 @@ export function moveLabel({ moveNumber, move }: PositionEvaluation): string {
   return `${Math.ceil(moveNumber / 2)}${moveNumber % 2 ? "." : "..."} ${move}`;
 }
 
-// The engine's choice, when the move played wasn't it. Book moves are sound
-// alternatives, so nothing was missed.
+// The engine's choice, when the move played was clearly weaker. Book and great
+// moves are too close to it to say that anything was missed.
 export function missedMove(
   positions: PositionEvaluation[],
   index: number,
 ): string | null {
   const classification = positions[index]?.classification;
   if (index === 0 || !classification) return null;
-  if (classification === "best" || classification === "book") return null;
+  if (["book", "best", "great"].includes(classification)) return null;
   return positions[index - 1].bestMoveSan || null;
 }
