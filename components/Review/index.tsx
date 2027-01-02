@@ -14,6 +14,7 @@ import ReviewBoard from "./ReviewBoard";
 
 interface ReviewScreenProps {
   review: Review;
+  onRetry: () => void;
   onClose: () => void;
 }
 
@@ -209,10 +210,45 @@ function Progress({
   );
 }
 
-export default function ReviewScreen({ review, onClose }: ReviewScreenProps) {
+function Failure({
+  title,
+  reason,
+  onRetry,
+}: {
+  title: string;
+  reason: string;
+  // Missing when trying again can't help.
+  onRetry?: () => void;
+}) {
+  return (
+    <section
+      role="alert"
+      className="flex flex-col items-center gap-2 px-3 py-16 text-center"
+    >
+      <h2 className="text-xl font-bold">{title}</h2>
+      <p className="text-soft">{reason}</p>
+      {onRetry && (
+        <button
+          type="button"
+          onClick={onRetry}
+          className={`${SECONDARY_BUTTON} mt-3`}
+        >
+          Try again
+        </button>
+      )}
+    </section>
+  );
+}
+
+export default function ReviewScreen({
+  review,
+  onRetry,
+  onClose,
+}: ReviewScreenProps) {
   const { status, game, positions } = review;
   const explore = useExplore(positions);
   const isDone = status === "done";
+  const hasFailed = status === "failed" || status === "unsupported";
   const last = positions.length - 1;
   // While analyzing, the board follows the newest position.
   const index = isDone ? explore.index : Math.max(0, last);
@@ -259,20 +295,23 @@ export default function ReviewScreen({ review, onClose }: ReviewScreenProps) {
         <p className="text-soft px-3 py-16 text-center">Opening the game…</p>
       )}
 
-      {status === "failed" && (
-        <section role="alert" className="px-3 py-16 text-center">
-          <h2 className="mb-2 text-xl font-bold">
-            {game ? "Couldn't analyze this game" : "Couldn't open this game"}
-          </h2>
-          <p className="text-soft">
-            {game
-              ? "Chess960 and other variants aren't supported."
-              : "The link may be wrong, or Chess.com may be unavailable."}
-          </p>
-        </section>
+      {hasFailed && (
+        <Failure
+          title={
+            game ? "Couldn't analyze this game" : "Couldn't open this game"
+          }
+          reason={
+            status === "unsupported"
+              ? "It's a chess variant, such as Chess960. Only standard games are supported."
+              : game
+                ? "The chess engine may not have loaded. Check your connection and try again."
+                : "The link may be wrong, or Chess.com may be unavailable."
+          }
+          onRetry={status === "failed" ? onRetry : undefined}
+        />
       )}
 
-      {game && status !== "failed" && (
+      {game && !hasFailed && (
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-7">
           {/* On desktop the board also shrinks to fit the window's height. */}
           <div className="w-full max-w-[640px] justify-self-center lg:max-w-[clamp(360px,calc(100dvh-290px),640px)] lg:justify-self-end">
