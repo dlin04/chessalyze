@@ -48,3 +48,7 @@ A move is classified by how much of that chance the player lost, using [Chess.co
 ---
 
 For more details, see the code in `lib/analyze.ts` and `lib/stockfish.ts`.
+
+## Running the tests
+
+`npm test` checks the move ratings and the way saved games are reopened. The tests replace Stockfish with fixed answers, so they don't check the engine itself.
