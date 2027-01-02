@@ -13,6 +13,7 @@ import { toCentipawns } from "@/lib/analyze";
 import { formatEvaluation } from "@/lib/review";
 import { PositionEvaluation, ReviewGame } from "@/types";
 import PromotionPicker from "./PromotionPicker";
+import { missedMove } from "./ratings";
 
 const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
@@ -31,6 +32,14 @@ function highlightMove(positions: PositionEvaluation[], index: number) {
   const { from, to } = new Chess(positions[index - 1].fen).move(san);
   const style = { backgroundColor: "rgba(255, 221, 51, 0.55)" };
   return { [from]: style, [to]: style };
+}
+
+// Points from where the better move starts to where it ends.
+function missedMoveArrow(positions: PositionEvaluation[], index: number) {
+  const san = missedMove(positions, index);
+  if (!san) return [];
+  const { from, to } = new Chess(positions[index - 1].fen).move(san);
+  return [{ startSquare: from, endSquare: to, color: "#4da6ff" }];
 }
 
 function PlayerName({
@@ -145,6 +154,8 @@ export default function ReviewBoard({
               position: position?.fen ?? START_FEN,
               boardOrientation: flipped ? "black" : "white",
               squareStyles: highlightMove(positions, index),
+              // While the game is being analyzed, arrows would only flicker.
+              arrows: onIndexChange ? missedMoveArrow(positions, index) : [],
               allowDragging: !!onMove,
               canDragPiece: ({ piece }) =>
                 piece.pieceType[0] === position?.fen.split(" ")[1],

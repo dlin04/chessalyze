@@ -19,3 +19,13 @@ export const RATINGS = {
 export function moveLabel({ moveNumber, move }: PositionEvaluation): string {
   return `${Math.ceil(moveNumber / 2)}${moveNumber % 2 ? "." : "..."} ${move}`;
 }
+
+// The engine's choice, when the move that was played wasn't it.
+export function missedMove(
+  positions: PositionEvaluation[],
+  index: number,
+): string | null {
+  const classification = positions[index]?.classification;
+  if (index === 0 || !classification || classification === "best") return null;
+  return positions[index - 1].bestMoveSan || null;
+}

@@ -9,7 +9,7 @@ import { useExplore } from "@/lib/useExplore";
 import { MoveClassification, PositionEvaluation, Review } from "@/types";
 import ExploredLine from "./ExploredLine";
 import MoveList from "./MoveList";
-import { moveLabel, RATINGS } from "./ratings";
+import { missedMove, moveLabel, RATINGS } from "./ratings";
 import ReviewBoard from "./ReviewBoard";
 
 interface ReviewScreenProps {
@@ -104,9 +104,7 @@ function CurrentMove({
   const position = positions[index];
   const rating =
     index > 0 && position.classification && RATINGS[position.classification];
-  const better = positions[index - 1]?.bestMoveSan;
-  const showBetter =
-    rating && better && better !== position.move && rating !== RATINGS.best;
+  const better = missedMove(positions, index);
 
   return (
     <section
@@ -124,7 +122,7 @@ function CurrentMove({
             : rating
               ? rating.label
               : "Step through the moves, or move a piece to try your own"}
-          {showBetter && (
+          {better && (
             <>
               , best was <strong className="text-foreground">{better}</strong>
             </>
