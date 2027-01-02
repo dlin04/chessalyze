@@ -1,4 +1,3 @@
-export type ModalStep = "username" | "month" | "game";
 export type MoveClassification =
   | "best"
   | "great"
@@ -86,7 +85,8 @@ export interface StoredPosition {
   classification: string;
 }
 
-export interface StoredGame {
+// A saved game without its positions, for lists.
+export interface StoredSummary {
   id: string;
   chessComUuid: string;
   whitePlayerName: string;
@@ -107,6 +107,8 @@ export interface StoredGame {
   blackBlunder: number;
   result: string;
   playedAt: Date | null;
+}
+
+export interface StoredGame extends StoredSummary {
   positions: StoredPosition[];
-  userId?: string | null;
 }

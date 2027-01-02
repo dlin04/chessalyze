@@ -21,10 +21,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body
-        className={`${inter.variable} bg-background text-foreground font-sans antialiased`}
-      >
+    <html lang="en" className={inter.variable}>
+      <body className="bg-background text-foreground font-sans antialiased">
         <Providers>{children}</Providers>
         <Analytics />
       </body>

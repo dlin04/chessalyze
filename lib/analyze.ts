@@ -9,7 +9,7 @@ import {
 
 const MATE_CP = 10000;
 
-function emptyStats(): PlayerMoveStats {
+export function emptyStats(): PlayerMoveStats {
   return {
     best: 0,
     great: 0,
@@ -67,8 +67,18 @@ function classifyMove(chanceLost: number): MoveClassification {
   return "blunder";
 }
 
+// Rates the move that led from one evaluated position to the next.
+export function ratePosition(
+  previous: PositionEvaluation,
+  position: PositionEvaluation,
+): MoveClassification {
+  if (position.move === previous.bestMoveSan) return "best";
+  const change = whiteWinChance(position) - whiteWinChance(previous);
+  return classifyMove(previous.fen.split(" ")[1] === "w" ? -change : change);
+}
+
 // Stockfish writes moves as "g1f3"; players read them as "Nf3".
-function toSan(chess: Chess, uciMove: string): string {
+export function toSan(chess: Chess, uciMove: string): string {
   if (!uciMove) return "";
   const san = chess.move(uciMove).san;
   chess.undo();
@@ -92,14 +102,7 @@ export async function evaluateMove(
     evaluation,
     bestMoveSan: toSan(chess, evaluation.bestMove),
   };
-  const change = whiteWinChance(position) - whiteWinChance(previous);
-  const chanceLost = move.color === "w" ? -change : change;
-
-  return {
-    ...position,
-    classification:
-      move.san === previous.bestMoveSan ? "best" : classifyMove(chanceLost),
-  };
+  return { ...position, classification: ratePosition(previous, position) };
 }
 
 export async function analyze(

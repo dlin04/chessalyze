@@ -1,12 +1,13 @@
+import { Chess } from "chess.js";
 import {
   Game,
-  MoveClassification,
   PositionEvaluation,
   Review,
   ReviewGame,
   StoredGame,
+  StoredSummary,
 } from "@/types";
-import { toCentipawns } from "./analyze";
+import { emptyStats, ratePosition, toCentipawns, toSan } from "./analyze";
 
 // "180+2" and "blitz" become "3 min + 2 blitz". Daily games have no clock.
 function formatTimeControl(game: Game): string {
@@ -32,62 +33,79 @@ export function fromChessCom(game: Game): ReviewGame {
   };
 }
 
-export function fromStored(stored: StoredGame): Review {
-  const positions: PositionEvaluation[] = stored.positions.map((pos) => ({
-    moveNumber: pos.moveNumber,
-    move: pos.move,
-    fen: pos.fen,
-    evaluation: {
-      type: pos.evalType as "cp" | "mate",
-      value: pos.evalValue,
-      bestMove: pos.bestMove,
+export function summarizeStored(stored: StoredSummary): ReviewGame {
+  return {
+    uuid: stored.chessComUuid,
+    white: {
+      username: stored.whitePlayerName,
+      rating: stored.whitePlayerRating,
     },
-    bestMoveSan: pos.bestMove,
-    classification: pos.classification as MoveClassification,
-  }));
+    black: {
+      username: stored.blackPlayerName,
+      rating: stored.blackPlayerRating,
+    },
+    result: stored.result,
+    timeControl: "",
+    playedAt: stored.playedAt,
+  };
+}
+
+// Ratings are worked out again from the saved evaluations, so games saved
+// under an older rating rule match new ones.
+export function fromStored(stored: StoredGame): Review {
+  const whiteStats = emptyStats();
+  const blackStats = emptyStats();
+  const positions: PositionEvaluation[] = [];
+
+  for (const pos of stored.positions) {
+    const position: PositionEvaluation = {
+      moveNumber: pos.moveNumber,
+      move: pos.move,
+      fen: pos.fen,
+      evaluation: {
+        type: pos.evalType as "cp" | "mate",
+        value: pos.evalValue,
+        bestMove: pos.bestMove,
+      },
+      // Some older saves hold "g1f3" instead of "Nf3".
+      bestMoveSan: toSan(new Chess(pos.fen), pos.bestMove),
+    };
+    const previous = positions.at(-1);
+    if (previous) {
+      position.classification = ratePosition(previous, position);
+      const stats = pos.moveNumber % 2 ? whiteStats : blackStats;
+      stats[position.classification]++;
+    }
+    positions.push(position);
+  }
 
   return {
     status: "done",
-    game: {
-      uuid: stored.chessComUuid,
-      white: {
-        username: stored.whitePlayerName,
-        rating: stored.whitePlayerRating,
-      },
-      black: {
-        username: stored.blackPlayerName,
-        rating: stored.blackPlayerRating,
-      },
-      result: stored.result,
-      timeControl: "",
-      playedAt: stored.playedAt,
-    },
+    game: summarizeStored(stored),
     positions,
     moveCount: positions.length - 1,
-    whiteStats: {
-      best: stored.whiteBest,
-      great: stored.whiteGreat,
-      good: stored.whiteGood,
-      inaccuracy: stored.whiteInaccuracy,
-      mistake: stored.whiteMistake,
-      blunder: stored.whiteBlunder,
-    },
-    blackStats: {
-      best: stored.blackBest,
-      great: stored.blackGreat,
-      good: stored.blackGood,
-      inaccuracy: stored.blackInaccuracy,
-      mistake: stored.blackMistake,
-      blunder: stored.blackBlunder,
-    },
+    whiteStats,
+    blackStats,
     save: "saved",
   };
 }
 
+// Which side the player had, or null if they weren't in the game.
+export function sideOf(
+  game: ReviewGame,
+  player: string,
+): "white" | "black" | null {
+  const name = player.toLowerCase();
+  if (game.white.username.toLowerCase() === name) return "white";
+  if (game.black.username.toLowerCase() === name) return "black";
+  return null;
+}
+
 // Chess.com looks games up by player and month, so a link needs both. It
 // files games by the month in US Pacific time, not UTC.
-export function reviewUrl(game: ReviewGame): string {
-  const params = new URLSearchParams({ u: game.white.username, g: game.uuid });
+export function reviewUrl(game: ReviewGame, player: string): string {
+  const side = sideOf(game, player) ?? "white";
+  const params = new URLSearchParams({ u: game[side].username, g: game.uuid });
   if (game.playedAt) {
     const [month, year] = game.playedAt
       .toLocaleDateString("en-US", {

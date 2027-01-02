@@ -89,22 +89,22 @@ export async function storeAnalysis({
   ]);
 }
 
-export async function getStored() {
-  const userEmail = await requireUserEmail();
+// The signed-in user's saved games, without positions.
+export async function getStoredList() {
+  const email = await requireUserEmail();
 
-  const user = await prisma.user.findUnique({
-    where: { email: userEmail },
-    include: {
-      analyzedGames: {
-        orderBy: { playedAt: { sort: "desc", nulls: "last" } },
-        include: {
-          positions: { orderBy: { moveNumber: "asc" } },
-        },
-      },
-    },
+  return prisma.game.findMany({
+    where: { user: { email } },
+    orderBy: { playedAt: { sort: "desc", nulls: "last" } },
   });
+}
 
-  if (!user) throw new Error("User not found");
+// One of the signed-in user's saved games, or null if they haven't saved it.
+export async function getStored(chessComUuid: string) {
+  const email = await requireUserEmail();
 
-  return user.analyzedGames;
+  return prisma.game.findFirst({
+    where: { chessComUuid: String(chessComUuid), user: { email } },
+    include: { positions: { orderBy: { moveNumber: "asc" } } },
+  });
 }
