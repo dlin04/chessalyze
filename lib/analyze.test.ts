@@ -1,13 +1,20 @@
 import { Chess } from "chess.js";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { PositionEvaluation, StockfishEvaluation } from "@/types";
-import { analyze, evaluateMove, ratePosition } from "./analyze";
+import { analyze, evaluateMove, rateMove } from "./analyze";
+import { openingKey } from "./openings";
 
 // Stands in for Stockfish: each test decides what the engine answers. Like the
 // real one, it scores from the side to move.
 const engine = vi.hoisted(() => vi.fn());
 vi.mock("./stockfish", () => ({
   getStockfish: () => ({ evaluatePosition: engine }),
+}));
+
+// No openings unless a test passes some. Their list has its own test file.
+vi.mock("./openings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./openings")>()),
+  loadOpenings: async () => ({}),
 }));
 
 function engineAnswers(...answers: StockfishEvaluation[]) {
@@ -35,6 +42,10 @@ function position(
     evaluation: { type, value, bestMove: "" },
     bestMoveSan: "Kd2",
   };
+}
+
+function ratePosition(previous: PositionEvaluation, next: PositionEvaluation) {
+  return rateMove(previous, next, {}).classification;
 }
 
 describe("rating a move", () => {
@@ -86,6 +97,45 @@ describe("rating a move", () => {
       position(BLACK_TO_MOVE, -3, "Kf2", "mate"),
     );
     expect(rating).toBe("blunder");
+  });
+});
+
+describe("book moves", () => {
+  const openings = { [openingKey(BLACK_TO_MOVE)]: "Test Opening" };
+  const rate = (lost: number, named = openings) =>
+    rateMove(
+      { ...position(WHITE_TO_MOVE, 0), opening: "Earlier Opening" },
+      position(BLACK_TO_MOVE, -lost, "Kf2"),
+      named,
+    );
+
+  test("a sound move to a known position is book", () => {
+    expect(rate(0)).toMatchObject({
+      classification: "book",
+      opening: "Test Opening",
+    });
+    expect(rate(54).classification).toBe("book");
+  });
+
+  test("a weak opening keeps its rating and its name", () => {
+    expect(rate(55)).toMatchObject({
+      classification: "inaccuracy",
+      opening: "Test Opening",
+    });
+  });
+
+  test("the name stays after leaving known positions", () => {
+    expect(rate(0, {})).toMatchObject({
+      classification: "great",
+      opening: "Earlier Opening",
+    });
+  });
+
+  test("a position on the way to a named one is book too", () => {
+    expect(rate(0, { [openingKey(BLACK_TO_MOVE)]: "" })).toMatchObject({
+      classification: "book",
+      opening: "Earlier Opening",
+    });
   });
 });
 

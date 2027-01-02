@@ -70,6 +70,7 @@ export function useExplore(positions: PositionEvaluation[]) {
       fen: move.after,
       evaluation: previous.evaluation,
       bestMoveSan: "",
+      opening: previous.opening,
     });
     setIsRating(true);
     evaluateMove(new Chess(previous.fen), move.san, previous)

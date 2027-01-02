@@ -1,7 +1,13 @@
 import { Chess } from "chess.js";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { StoredGame } from "@/types";
 import { formatEvaluation, fromStored, reviewUrl } from "./review";
+
+// Keeps the engine's ratings visible. Book moves have their own tests.
+vi.mock("./openings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./openings")>()),
+  loadOpenings: async () => ({}),
+}));
 
 // A saved game made of [move, evaluation for White, best move] per position.
 function savedGame(rows: [string | null, number, string][]): StoredGame {
@@ -48,8 +54,8 @@ describe("opening a saved game", () => {
   test.each([
     ["Nf3", ["e4", "e5", "Nf3", "Nc6"]],
     ["g1f3", ["e2e4", "e7e5", "g1f3", "b8c6"]],
-  ])("finds best moves saved as %s", (_format, best) => {
-    const review = fromStored(
+  ])("finds best moves saved as %s", async (_format, best) => {
+    const review = await fromStored(
       savedGame([
         [null, 30, best[0]],
         ["e4", 30, best[1]],
@@ -67,8 +73,8 @@ describe("opening a saved game", () => {
     expect(review.blackStats?.best).toBe(1);
   });
 
-  test("works out ratings and totals again", () => {
-    const review = fromStored(
+  test("works out ratings and totals again", async () => {
+    const review = await fromStored(
       savedGame([
         [null, 0, "e4"],
         ["d4", 0, "d5"],
@@ -88,8 +94,8 @@ describe("opening a saved game", () => {
   });
 });
 
-test("links use the month Chess.com files the game under", () => {
-  const { game } = fromStored(savedGame([[null, 0, "e4"]]));
+test("links use the month Chess.com files the game under", async () => {
+  const { game } = await fromStored(savedGame([[null, 0, "e4"]]));
   // 3 a.m. on August 1 in UTC is still July 31 in US Pacific time.
   const url = reviewUrl(
     { ...game!, playedAt: new Date("2025-08-01T03:00:00Z") },

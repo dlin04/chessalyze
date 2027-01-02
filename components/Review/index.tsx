@@ -308,6 +308,7 @@ export default function ReviewScreen({ review, onClose }: ReviewScreenProps) {
                 <MoveList
                   positions={positions}
                   index={inLine ? null : index}
+                  opening={explore.path[index].opening}
                   onIndexChange={explore.goToGameMove}
                 />
                 <Totals review={review} />

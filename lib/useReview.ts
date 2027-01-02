@@ -90,7 +90,7 @@ export function useReview() {
       if (await getSession()) {
         const stored = await getStored(uuid);
         if (stored) {
-          update(fromStored(stored));
+          update(await fromStored(stored));
           return;
         }
       }

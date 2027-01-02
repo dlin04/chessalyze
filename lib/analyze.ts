@@ -1,4 +1,5 @@
 import { Chess } from "chess.js";
+import { loadOpenings, openingKey, Openings } from "./openings";
 import { getStockfish } from "./stockfish";
 import {
   PlayerMoveStats,
@@ -9,8 +10,13 @@ import {
 
 const MATE_CP = 10000;
 
+type RatedPosition = PositionEvaluation & {
+  classification: MoveClassification;
+};
+
 export function emptyStats(): PlayerMoveStats {
   return {
+    book: 0,
     best: 0,
     great: 0,
     good: 0,
@@ -67,14 +73,33 @@ function classifyMove(chanceLost: number): MoveClassification {
   return "blunder";
 }
 
-// Rates the move that led from one evaluated position to the next.
-export function ratePosition(
+// How good the engine thinks the move between two positions was.
+function engineRating(
   previous: PositionEvaluation,
   position: PositionEvaluation,
 ): MoveClassification {
   if (position.move === previous.bestMoveSan) return "best";
   const change = whiteWinChance(position) - whiteWinChance(previous);
   return classifyMove(previous.fen.split(" ")[1] === "w" ? -change : change);
+}
+
+// Rates the move that led from one evaluated position to the next. Moves that
+// reach a known opening position are "book", unless the engine finds them weak:
+// the list names openings that are known, not only good ones.
+export function rateMove(
+  previous: PositionEvaluation,
+  position: PositionEvaluation,
+  openings: Openings,
+): RatedPosition {
+  const name = openings[openingKey(position.fen)];
+  const rating = engineRating(previous, position);
+  const isSound = ["best", "great", "good"].includes(rating);
+
+  return {
+    ...position,
+    classification: name !== undefined && isSound ? "book" : rating,
+    opening: name || previous.opening,
+  };
 }
 
 // Stockfish writes moves as "g1f3"; players read them as "Nf3".
@@ -90,7 +115,7 @@ export async function evaluateMove(
   chess: Chess,
   san: string,
   previous: PositionEvaluation,
-): Promise<PositionEvaluation & { classification: MoveClassification }> {
+): Promise<RatedPosition> {
   const move = chess.move(san);
   const fen = chess.fen();
   const evaluation = await evaluateForWhite(chess, 15);
@@ -102,7 +127,7 @@ export async function evaluateMove(
     evaluation,
     bestMoveSan: toSan(chess, evaluation.bestMove),
   };
-  return { ...position, classification: ratePosition(previous, position) };
+  return rateMove(previous, position, await loadOpenings());
 }
 
 export async function analyze(
