@@ -17,10 +17,13 @@ model User {
 
 model Game {
   id String @id @default(cuid())
-  chessComUuid String
+  site String @default("chess.com") // or "lichess"
+  // The site's own id for the game. The column is named after Chess.com because
+  // it came first; the two sites' ids look different, so they can't clash.
+  siteGameId String @map("chessComUuid")
 
   whitePlayerName   String
-  whitePlayerRating Int
+  whitePlayerRating Int? // null for anonymous players and the computer
   whiteBest         Int
   whiteGreat        Int
   whiteGood         Int
@@ -29,7 +32,7 @@ model Game {
   whiteBlunder      Int
 
   blackPlayerName   String
-  blackPlayerRating Int
+  blackPlayerRating Int?
   blackBest         Int
   blackGreat        Int
   blackGood         Int
@@ -43,7 +46,7 @@ model Game {
   user      User?      @relation(fields: [userId], references: [id])
   userId    String?
 
-  @@unique([userId, chessComUuid])
+  @@unique([userId, siteGameId])
 }
 
 model Position {

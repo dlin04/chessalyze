@@ -3,17 +3,13 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "./auth";
 import prisma from "./prisma";
-import { Player, PositionEvaluation, PlayerMoveStats } from "@/types";
+import { PlayerMoveStats, PositionEvaluation, ReviewGame } from "@/types";
 
 interface StoreAnalysisProps {
-  chessComUuid: string;
+  game: ReviewGame;
   analyzedPositions: PositionEvaluation[];
-  whitePlayer: Pick<Player, "username" | "rating">;
-  blackPlayer: Pick<Player, "username" | "rating">;
   whitePlayerStats: PlayerMoveStats | null;
   blackPlayerStats: PlayerMoveStats | null;
-  result: string;
-  playedAt: Date;
 }
 
 // Server actions are public HTTP endpoints, so the user must come from the
@@ -25,14 +21,10 @@ async function requireUserEmail() {
 }
 
 export async function storeAnalysis({
-  chessComUuid,
+  game,
   analyzedPositions,
-  whitePlayer,
-  blackPlayer,
   whitePlayerStats,
   blackPlayerStats,
-  result,
-  playedAt,
 }: StoreAnalysisProps) {
   const userEmail = await requireUserEmail();
 
@@ -44,26 +36,27 @@ export async function storeAnalysis({
 
   if (!user) throw new Error("User not found");
 
-  const key = { userId: user.id, chessComUuid };
-  const game = {
-    whitePlayerName: whitePlayer.username,
-    whitePlayerRating: whitePlayer.rating,
+  const key = { userId: user.id, siteGameId: game.id };
+  const data = {
+    site: game.site,
+    whitePlayerName: game.white.username,
+    whitePlayerRating: game.white.rating,
     whiteBest: whitePlayerStats.best,
     whiteGreat: whitePlayerStats.great,
     whiteGood: whitePlayerStats.good,
     whiteInaccuracy: whitePlayerStats.inaccuracy,
     whiteMistake: whitePlayerStats.mistake,
     whiteBlunder: whitePlayerStats.blunder,
-    blackPlayerName: blackPlayer.username,
-    blackPlayerRating: blackPlayer.rating,
+    blackPlayerName: game.black.username,
+    blackPlayerRating: game.black.rating,
     blackBest: blackPlayerStats.best,
     blackGreat: blackPlayerStats.great,
     blackGood: blackPlayerStats.good,
     blackInaccuracy: blackPlayerStats.inaccuracy,
     blackMistake: blackPlayerStats.mistake,
     blackBlunder: blackPlayerStats.blunder,
-    result,
-    playedAt,
+    result: game.result,
+    playedAt: game.playedAt,
     positions: {
       create: analyzedPositions.map((pos) => ({
         moveNumber: pos.moveNumber,
@@ -82,9 +75,9 @@ export async function storeAnalysis({
   await prisma.$transaction([
     prisma.position.deleteMany({ where: { game: key } }),
     prisma.game.upsert({
-      where: { userId_chessComUuid: key },
-      create: { ...key, ...game },
-      update: game,
+      where: { userId_siteGameId: key },
+      create: { ...key, ...data },
+      update: data,
     }),
   ]);
 }
@@ -100,11 +93,11 @@ export async function getStoredList() {
 }
 
 // One of the signed-in user's saved games, or null if they haven't saved it.
-export async function getStored(chessComUuid: string) {
+export async function getStored(siteGameId: string) {
   const email = await requireUserEmail();
 
   return prisma.game.findFirst({
-    where: { chessComUuid: String(chessComUuid), user: { email } },
+    where: { siteGameId: String(siteGameId), user: { email } },
     include: { positions: { orderBy: { moveNumber: "asc" } } },
   });
 }

@@ -1,42 +1,19 @@
 import { Chess } from "chess.js";
 import {
-  Game,
   PositionEvaluation,
   Review,
   ReviewGame,
+  Site,
   StoredGame,
   StoredSummary,
 } from "@/types";
 import { emptyStats, rateMove, toCentipawns, toSan } from "./analyze";
 import { loadOpenings } from "./openings";
 
-// "180+2" and "blitz" become "3 min + 2 blitz". Daily games have no clock.
-function formatTimeControl(game: Game): string {
-  if (game.time_class === "daily") return "Daily";
-  const [seconds, increment] = game.time_control.split("+").map(Number);
-  const clock = `${seconds / 60} min${increment ? ` + ${increment}` : ""}`;
-  return `${clock} ${game.time_class}`;
-}
-
-export function fromChessCom(game: Game): ReviewGame {
-  return {
-    uuid: game.uuid,
-    white: game.white,
-    black: game.black,
-    result:
-      game.white.result === "win"
-        ? "1-0"
-        : game.black.result === "win"
-          ? "0-1"
-          : "½-½",
-    timeControl: formatTimeControl(game),
-    playedAt: new Date(game.end_time * 1000),
-  };
-}
-
 export function summarizeStored(stored: StoredSummary): ReviewGame {
   return {
-    uuid: stored.chessComUuid,
+    site: stored.site as Site,
+    id: stored.siteGameId,
     white: {
       username: stored.whitePlayerName,
       rating: stored.whitePlayerRating,
@@ -105,12 +82,14 @@ export function sideOf(
   return null;
 }
 
-// Chess.com looks games up by player and month, so a link needs both. It
-// files games by the month in US Pacific time, not UTC.
+// Lichess finds a game by its id alone. Chess.com looks games up by player and
+// month, and files them by the month in US Pacific time, not UTC.
 export function reviewUrl(game: ReviewGame, player: string): string {
   const side = sideOf(game, player) ?? "white";
-  const params = new URLSearchParams({ u: game[side].username, g: game.uuid });
-  if (game.playedAt) {
+  const params = new URLSearchParams({ u: game[side].username, g: game.id });
+  if (game.site === "lichess") {
+    params.set("site", "lichess");
+  } else if (game.playedAt) {
     const [month, year] = game.playedAt
       .toLocaleDateString("en-US", {
         timeZone: "America/Los_Angeles",

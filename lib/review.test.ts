@@ -14,7 +14,8 @@ function savedGame(rows: [string | null, number, string][]): StoredGame {
   const chess = new Chess();
   return {
     id: "1",
-    chessComUuid: "abc",
+    site: "chess.com",
+    siteGameId: "abc",
     whitePlayerName: "Alice",
     whitePlayerRating: 1500,
     whiteBest: 0,
@@ -105,6 +106,20 @@ test("links use the month Chess.com files the game under", async () => {
   expect(Object.fromEntries(params)).toEqual({
     u: "Bob",
     m: "2025/07",
+    g: "abc",
+  });
+});
+
+test("Lichess links need the site but no month", async () => {
+  const { game } = await fromStored({
+    ...savedGame([[null, 0, "e4"]]),
+    site: "lichess",
+  });
+  const params = new URL(reviewUrl(game!, "bob"), "http://localhost")
+    .searchParams;
+  expect(Object.fromEntries(params)).toEqual({
+    site: "lichess",
+    u: "Bob",
     g: "abc",
   });
 });

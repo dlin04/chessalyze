@@ -17,7 +17,7 @@ export default function Home() {
 
       {review && (
         <ReviewScreen
-          key={review.game?.uuid}
+          key={review.game?.id}
           review={review}
           onRetry={retry}
           onClose={close}
