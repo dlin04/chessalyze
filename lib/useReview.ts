@@ -5,9 +5,10 @@ import { getSession } from "next-auth/react";
 import { getStored, storeAnalysis } from "@/lib/actions";
 import { analyze } from "@/lib/analyze";
 import { getGame } from "@/lib/chessComApi";
-import { fromChessCom, fromStored, reviewUrl } from "@/lib/review";
+import { getLichessGame } from "@/lib/lichessApi";
+import { fromStored, reviewUrl } from "@/lib/review";
 import { getStockfish } from "@/lib/stockfish";
-import { Game, Review, ReviewGame } from "@/types";
+import { Review, ReviewGame, SourceGame } from "@/types";
 
 const OPENING: Review = {
   status: "opening",
@@ -39,18 +40,22 @@ export function useReview() {
   }, []);
 
   const run = useCallback(
-    async (source: Game, update: (changes: Partial<Review>) => boolean) => {
-      const game = fromChessCom(source);
+    async (game: SourceGame, update: (changes: Partial<Review>) => boolean) => {
+      // The engine plays standard chess, so its ratings would be wrong here.
+      if (!game.isStandard) {
+        update({ status: "unsupported", game });
+        return;
+      }
       if (!update({ status: "analyzing", game })) return;
 
       let result;
       try {
-        result = await analyze(source.pgn, (positions, moveCount) =>
+        result = await analyze(game.pgn, (positions, moveCount) =>
           update({ positions, moveCount }),
         );
       } catch (error) {
         console.error("Failed to analyze game:", error);
-        update({ status: source.rules === "chess" ? "failed" : "unsupported" });
+        update({ status: "failed" });
         return;
       }
       if (!update({ ...result, status: "done" })) return;
@@ -59,14 +64,10 @@ export function useReview() {
       update({ save: "saving" });
       try {
         await storeAnalysis({
-          chessComUuid: game.uuid,
+          game,
           analyzedPositions: result.positions,
-          whitePlayer: game.white,
-          blackPlayer: game.black,
           whitePlayerStats: result.whiteStats,
           blackPlayerStats: result.blackStats,
-          result: game.result,
-          playedAt: new Date(source.end_time * 1000),
         });
         update({ save: "saved" });
       } catch (error) {
@@ -79,8 +80,8 @@ export function useReview() {
 
   const openFromUrl = useCallback(async () => {
     const params = new URLSearchParams(window.location.search);
-    const uuid = params.get("g");
-    if (!uuid) {
+    const id = params.get("g");
+    if (!id) {
       begin(null);
       return;
     }
@@ -88,17 +89,16 @@ export function useReview() {
     const update = begin(OPENING);
     try {
       if (await getSession()) {
-        const stored = await getStored(uuid);
+        const stored = await getStored(id);
         if (stored) {
           update(await fromStored(stored));
           return;
         }
       }
-      const game = await getGame(
-        params.get("u") ?? "",
-        params.get("m") ?? "",
-        uuid,
-      );
+      const game =
+        params.get("site") === "lichess"
+          ? await getLichessGame(id)
+          : await getGame(params.get("u") ?? "", params.get("m") ?? "", id);
       await run(game, update);
     } catch (error) {
       console.error("Failed to open game:", error);
@@ -120,8 +120,8 @@ export function useReview() {
   const pushUrl = (game: ReviewGame, player: string) =>
     window.history.pushState({ fromList: true }, "", reviewUrl(game, player));
 
-  const openGame = (game: Game, player: string) => {
-    pushUrl(fromChessCom(game), player);
+  const openGame = (game: SourceGame, player: string) => {
+    pushUrl(game, player);
     run(game, begin(OPENING));
   };
 

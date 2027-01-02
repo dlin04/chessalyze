@@ -11,7 +11,7 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: "Chessalyze",
-  description: "Chess.com Game Review simulator. Free!",
+  description: "Free game review for Chess.com and Lichess games.",
   icons: "favicon.png",
 };
 

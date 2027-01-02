@@ -1,18 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { signIn, useSession } from "next-auth/react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { getStoredList } from "@/lib/actions";
-import { fromChessCom, summarizeStored } from "@/lib/review";
-import { useGameList } from "@/lib/useGameList";
-import { Game, ReviewGame } from "@/types";
+import { summarizeStored } from "@/lib/review";
+import { SITE_NAMES } from "@/lib/sites";
+import { lastPlayer, useGameList } from "@/lib/useGameList";
+import { ReviewGame, Site, SourceGame } from "@/types";
 import GameRow from "./GameRow";
 
 interface FindGameProps {
   // False while a review covers this screen.
   isActive: boolean;
-  onAnalyze: (game: Game, player: string) => void;
+  onAnalyze: (game: SourceGame, player: string) => void;
   onOpenSaved: (game: ReviewGame, player: string) => void;
 }
 
@@ -38,9 +39,17 @@ export default function FindGame({
   onOpenSaved,
 }: FindGameProps) {
   const { status } = useSession();
-  const { username, setUsername, list, isLoading, error, open } =
-    useGameList(isActive);
-  const [tab, setTab] = useState<"chess.com" | "saved">("chess.com");
+  const {
+    site,
+    username,
+    setUsername,
+    list,
+    isLoading,
+    error,
+    open,
+    loadOlder,
+  } = useGameList(isActive);
+  const [showSaved, setShowSaved] = useState(false);
   const [saved, setSaved] = useState<ReviewGame[] | null>(null);
   const [savedFailed, setSavedFailed] = useState(false);
 
@@ -58,16 +67,20 @@ export default function FindGame({
       });
   }, [isActive, status]);
 
-  const savedIds = new Set(saved?.map((game) => game.uuid));
-  const player = list?.player ?? username;
+  const savedIds = new Set(saved?.map((game) => game.id));
   const monthIndex = list ? list.months.indexOf(list.month) : -1;
 
-  const renderTab = (value: typeof tab, label: string) => (
+  const showSite = (next: Site) => {
+    setShowSaved(false);
+    if (next !== site) open(next, null, null);
+  };
+
+  const renderTab = (label: string, isShown: boolean, onClick: () => void) => (
     <button
       type="button"
-      aria-pressed={tab === value}
-      onClick={() => setTab(value)}
-      className={`min-h-11 cursor-pointer rounded-full border px-4.5 font-semibold transition-colors ${tab === value ? "bg-status-engine border-status-engine text-background" : "hover:bg-interactive"}`}
+      aria-pressed={isShown}
+      onClick={onClick}
+      className={`min-h-11 cursor-pointer rounded-full border px-4.5 font-semibold transition-colors ${isShown ? "bg-status-engine border-status-engine text-background" : "hover:bg-interactive"}`}
     >
       {label}
     </button>
@@ -80,7 +93,7 @@ export default function FindGame({
         type="button"
         aria-label={label}
         disabled={isLoading || !list?.months[index]}
-        onClick={() => list && open(list.player, list.months[index])}
+        onClick={() => list && open(site, list.player, list.months[index])}
         className="bg-card border-border enabled:hover:bg-interactive flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition-colors disabled:cursor-default disabled:opacity-40"
       >
         <Icon size={20} />
@@ -88,7 +101,7 @@ export default function FindGame({
     );
   };
 
-  const renderChessComGames = () => {
+  const renderSiteGames = () => {
     if (error) {
       return (
         <p role="alert" className="px-5 py-10 text-center text-red-300">
@@ -101,26 +114,25 @@ export default function FindGame({
         <Message>
           {isLoading
             ? "Loading games…"
-            : "Enter a Chess.com username to see its games."}
+            : `Enter a ${SITE_NAMES[site]} username to see its games.`}
         </Message>
       );
     }
     if (list.games.length === 0) {
       return <Message>{list.player} has no games yet.</Message>;
     }
-    return list.games.map((source) => {
-      const game = fromChessCom(source);
-      const isSaved = savedIds.has(game.uuid);
+    return list.games.map((game) => {
+      const isSaved = savedIds.has(game.id);
       return (
         <GameRow
-          key={game.uuid}
+          key={game.id}
           game={game}
           player={list.player}
           isSaved={isSaved}
           onOpen={() =>
             isSaved
               ? onOpenSaved(game, list.player)
-              : onAnalyze(source, list.player)
+              : onAnalyze(game, list.player)
           }
         />
       );
@@ -155,15 +167,18 @@ export default function FindGame({
     if (saved.length === 0) {
       return <Message>Games you analyze are saved here.</Message>;
     }
-    return saved.map((game) => (
-      <GameRow
-        key={game.uuid}
-        game={game}
-        player={player}
-        isSaved
-        onOpen={() => onOpenSaved(game, player)}
-      />
-    ));
+    return saved.map((game) => {
+      const player = lastPlayer(game.site);
+      return (
+        <GameRow
+          key={game.id}
+          game={game}
+          player={player}
+          isSaved
+          onOpen={() => onOpenSaved(game, player)}
+        />
+      );
+    });
   };
 
   return (
@@ -178,15 +193,15 @@ export default function FindGame({
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          setTab("chess.com");
-          open(username.trim(), null);
+          setShowSaved(false);
+          open(site, username.trim(), null);
         }}
         className="mb-5 flex gap-2.5"
       >
         <input
           type="text"
-          aria-label="Chess.com username"
-          placeholder="Chess.com username"
+          aria-label={`${SITE_NAMES[site]} username`}
+          placeholder={`${SITE_NAMES[site]} username`}
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
@@ -205,16 +220,26 @@ export default function FindGame({
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3.5">
         <div className="flex gap-2">
-          {renderTab("chess.com", "Chess.com")}
-          {renderTab("saved", saved ? `Saved (${saved.length})` : "Saved")}
+          {(Object.keys(SITE_NAMES) as Site[]).map((key) => (
+            <Fragment key={key}>
+              {renderTab(SITE_NAMES[key], !showSaved && site === key, () =>
+                showSite(key),
+              )}
+            </Fragment>
+          ))}
+          {renderTab(
+            saved ? `Saved (${saved.length})` : "Saved",
+            showSaved,
+            () => setShowSaved(true),
+          )}
         </div>
-        {tab === "chess.com" && list && list.months.length > 0 && (
+        {!showSaved && list && list.months.length > 0 && (
           <div className="flex w-full gap-2 sm:w-auto">
             {renderMonthStep("Older month", monthIndex + 1)}
             <select
               aria-label="Month"
               value={list.month}
-              onChange={(event) => open(list.player, event.target.value)}
+              onChange={(event) => open(site, list.player, event.target.value)}
               className={`${FIELD} min-w-0 flex-1 cursor-pointer sm:w-48`}
             >
               {list.months.map((month) => (
@@ -229,11 +254,22 @@ export default function FindGame({
       </div>
 
       <div
-        aria-busy={tab === "chess.com" && isLoading}
-        className={`bg-card overflow-hidden rounded-lg transition-opacity ${tab === "chess.com" && isLoading && list ? "opacity-50" : ""}`}
+        aria-busy={!showSaved && isLoading}
+        className={`bg-card overflow-hidden rounded-lg transition-opacity ${!showSaved && isLoading && list ? "opacity-50" : ""}`}
       >
-        {tab === "chess.com" ? renderChessComGames() : renderSavedGames()}
+        {showSaved ? renderSavedGames() : renderSiteGames()}
       </div>
+
+      {!showSaved && list?.hasOlder && (
+        <button
+          type="button"
+          disabled={isLoading}
+          onClick={loadOlder}
+          className="border-border hover:bg-interactive mx-auto mt-4 flex min-h-11 cursor-pointer items-center rounded-lg border px-4 font-semibold transition-colors disabled:cursor-default disabled:opacity-50"
+        >
+          {isLoading ? "Loading…" : "Older games"}
+        </button>
+      )}
     </main>
   );
 }

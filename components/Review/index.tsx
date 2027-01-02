@@ -305,7 +305,7 @@ export default function ReviewScreen({
               ? "It's a chess variant, such as Chess960. Only standard games are supported."
               : game
                 ? "The chess engine may not have loaded. Check your connection and try again."
-                : "The link may be wrong, or Chess.com may be unavailable."
+                : "The link may be wrong, or the site it's from may be unavailable."
           }
           onRetry={status === "failed" ? onRetry : undefined}
         />

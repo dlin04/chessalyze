@@ -4,7 +4,7 @@
 
 Chessalyze uses the Stockfish chess engine (running in a Web Worker) to analyze every position in a user's game. The integration works as follows:
 
-1. **Game Selection**: The user selects a game (PGN) from their Chess.com archive.
+1. **Game Selection**: The user selects a game (PGN) from their Chess.com or Lichess games.
 2. **Position Extraction**: The app uses `chess.js` to replay the game move by move, generating the FEN (Forsyth-Edwards Notation) for each position.
 3. **Engine Evaluation**: For each position, the FEN is sent to Stockfish via a Web Worker. The engine is asked to analyze the position to a fixed depth (default: 15 plies).
 4. **Result Parsing**: Stockfish returns an evaluation for each position, including:

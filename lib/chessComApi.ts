@@ -1,6 +1,47 @@
-import { Game } from "@/types";
+import { formatClock, PlayerNotFoundError } from "@/lib/sites";
+import { SourceGame } from "@/types";
 
-export class PlayerNotFoundError extends Error {}
+interface ChessComPlayer {
+  username: string;
+  rating: number;
+  result: string;
+}
+
+export interface ChessComGame {
+  uuid: string;
+  pgn: string;
+  // "chess", or the name of a variant.
+  rules: string;
+  time_class: string;
+  // "180+2", or "1/86400" for daily games.
+  time_control: string;
+  end_time: number;
+  white: ChessComPlayer;
+  black: ChessComPlayer;
+}
+
+export function fromChessCom(game: ChessComGame): SourceGame {
+  const [seconds, increment] = game.time_control.split("+").map(Number);
+  return {
+    site: "chess.com",
+    id: game.uuid,
+    white: game.white,
+    black: game.black,
+    result:
+      game.white.result === "win"
+        ? "1-0"
+        : game.black.result === "win"
+          ? "0-1"
+          : "½-½",
+    timeControl:
+      game.time_class === "daily"
+        ? "Daily"
+        : formatClock(seconds, increment, game.time_class),
+    playedAt: new Date(game.end_time * 1000),
+    pgn: game.pgn,
+    isStandard: game.rules === "chess",
+  };
+}
 
 async function getPlayerGames(username: string, path: string) {
   // Chess.com answers only to lower-case names and redirects the rest.
@@ -23,18 +64,20 @@ export async function getMonths(username: string): Promise<string[]> {
 export async function getGames(
   username: string,
   month: string,
-): Promise<Game[]> {
+): Promise<SourceGame[]> {
   const { games } = await getPlayerGames(username, month);
-  return games.sort((a: Game, b: Game) => b.end_time - a.end_time);
+  return games
+    .sort((a: ChessComGame, b: ChessComGame) => b.end_time - a.end_time)
+    .map(fromChessCom);
 }
 
 export async function getGame(
   username: string,
   month: string,
   uuid: string,
-): Promise<Game> {
+): Promise<SourceGame> {
   const games = await getGames(username, month);
-  const game = games.find((g) => g.uuid === uuid);
+  const game = games.find(({ id }) => id === uuid);
   if (!game) throw new Error("Game not found");
   return game;
 }

@@ -8,12 +8,12 @@ export type MoveClassification =
   | "mistake"
   | "blunder";
 
+export type Site = "chess.com" | "lichess";
+
 export interface Player {
-  rating: number;
-  result: string;
-  "@id": string;
   username: string;
-  uuid: string;
+  // Null for anonymous players and the computer.
+  rating: number | null;
 }
 
 export interface PlayerMoveStats {
@@ -44,30 +44,22 @@ export interface PositionEvaluation {
   opening?: string;
 }
 
-export interface Game {
-  url: string;
-  pgn: string;
-  time_control: string;
-  end_time: number;
-  rated: boolean;
-  tcn: string;
-  uuid: string;
-  initial_setup: string;
-  fen: string;
-  time_class: string;
-  rules: string;
+export interface ReviewGame {
+  site: Site;
+  // The site's own id for the game.
+  id: string;
   white: Player;
   black: Player;
-  eco: string;
-}
-
-export interface ReviewGame {
-  uuid: string;
-  white: Pick<Player, "username" | "rating">;
-  black: Pick<Player, "username" | "rating">;
   result: string;
   timeControl: string;
   playedAt: Date | null;
+}
+
+// A game as it comes from Chess.com or Lichess, ready to analyze.
+export interface SourceGame extends ReviewGame {
+  pgn: string;
+  // False for variants, such as Chess960.
+  isStandard: boolean;
 }
 
 export interface Review {
@@ -95,9 +87,10 @@ export interface StoredPosition {
 // A saved game without its positions, for lists.
 export interface StoredSummary {
   id: string;
-  chessComUuid: string;
+  site: string;
+  siteGameId: string;
   whitePlayerName: string;
-  whitePlayerRating: number;
+  whitePlayerRating: number | null;
   whiteBest: number;
   whiteGreat: number;
   whiteGood: number;
@@ -105,7 +98,7 @@ export interface StoredSummary {
   whiteMistake: number;
   whiteBlunder: number;
   blackPlayerName: string;
-  blackPlayerRating: number;
+  blackPlayerRating: number | null;
   blackBest: number;
   blackGreat: number;
   blackGood: number;
