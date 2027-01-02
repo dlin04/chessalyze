@@ -7,7 +7,8 @@ import {
   StoredGame,
   StoredSummary,
 } from "@/types";
-import { emptyStats, ratePosition, toCentipawns, toSan } from "./analyze";
+import { emptyStats, rateMove, toCentipawns, toSan } from "./analyze";
+import { loadOpenings } from "./openings";
 
 // "180+2" and "blitz" become "3 min + 2 blitz". Daily games have no clock.
 function formatTimeControl(game: Game): string {
@@ -52,7 +53,8 @@ export function summarizeStored(stored: StoredSummary): ReviewGame {
 
 // Ratings are worked out again from the saved evaluations, so games saved
 // under an older rating rule match new ones.
-export function fromStored(stored: StoredGame): Review {
+export async function fromStored(stored: StoredGame): Promise<Review> {
+  const openings = await loadOpenings();
   const whiteStats = emptyStats();
   const blackStats = emptyStats();
   const positions: PositionEvaluation[] = [];
@@ -71,12 +73,14 @@ export function fromStored(stored: StoredGame): Review {
       bestMoveSan: toSan(new Chess(pos.fen), pos.bestMove),
     };
     const previous = positions.at(-1);
-    if (previous) {
-      position.classification = ratePosition(previous, position);
-      const stats = pos.moveNumber % 2 ? whiteStats : blackStats;
-      stats[position.classification]++;
+    if (!previous) {
+      positions.push(position);
+      continue;
     }
-    positions.push(position);
+    const rated = rateMove(previous, position, openings);
+    const stats = pos.moveNumber % 2 ? whiteStats : blackStats;
+    stats[rated.classification]++;
+    positions.push(rated);
   }
 
   return {

@@ -6,12 +6,15 @@ interface MoveListProps {
   positions: PositionEvaluation[];
   // Null while the board shows a move that isn't in the game.
   index: number | null;
+  // The opening reached at the position on the board.
+  opening?: string;
   onIndexChange: (index: number) => void;
 }
 
 export default function MoveList({
   positions,
   index,
+  opening,
   onIndexChange,
 }: MoveListProps) {
   const listRef = useRef<HTMLOListElement>(null);
@@ -44,7 +47,10 @@ export default function MoveList({
 
   return (
     <section className="bg-card rounded-lg p-3">
-      <h2 className="mb-1.5 px-2 font-semibold">Moves</h2>
+      <div className="mb-1.5 flex flex-wrap items-baseline gap-x-3 px-2">
+        <h2 className="font-semibold">Moves</h2>
+        {opening && <p className="text-soft text-sm">{opening}</p>}
+      </div>
       <ol
         ref={listRef}
         className="relative flex max-h-68 flex-col gap-0.5 overflow-y-auto [color-scheme:dark]"

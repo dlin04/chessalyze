@@ -1,4 +1,5 @@
 export type MoveClassification =
+  | "book"
   | "best"
   | "great"
   | "good"
@@ -15,6 +16,7 @@ export interface Player {
 }
 
 export interface PlayerMoveStats {
+  book: number;
   best: number;
   great: number;
   good: number;
@@ -36,6 +38,8 @@ export interface PositionEvaluation {
   evaluation: StockfishEvaluation;
   bestMoveSan: string;
   classification?: MoveClassification;
+  // The last named opening reached, if any.
+  opening?: string;
 }
 
 export interface Game {

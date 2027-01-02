@@ -1,4 +1,5 @@
 import { PositionEvaluation } from "@/types";
+import Book from "@/public/moveClassifications/book.svg";
 import Best from "@/public/moveClassifications/best.png";
 import Great from "@/public/moveClassifications/great.png";
 import Good from "@/public/moveClassifications/good.png";
@@ -7,6 +8,7 @@ import Mistake from "@/public/moveClassifications/mistake.png";
 import Blunder from "@/public/moveClassifications/blunder.png";
 
 export const RATINGS = {
+  book: { name: "Book", label: "Book move", icon: Book },
   best: { name: "Best", label: "Best move", icon: Best },
   great: { name: "Great", label: "Great move", icon: Great },
   good: { name: "Good", label: "Good move", icon: Good },
@@ -20,12 +22,14 @@ export function moveLabel({ moveNumber, move }: PositionEvaluation): string {
   return `${Math.ceil(moveNumber / 2)}${moveNumber % 2 ? "." : "..."} ${move}`;
 }
 
-// The engine's choice, when the move that was played wasn't it.
+// The engine's choice, when the move played wasn't it. Book moves are sound
+// alternatives, so nothing was missed.
 export function missedMove(
   positions: PositionEvaluation[],
   index: number,
 ): string | null {
   const classification = positions[index]?.classification;
-  if (index === 0 || !classification || classification === "best") return null;
+  if (index === 0 || !classification) return null;
+  if (classification === "best" || classification === "book") return null;
   return positions[index - 1].bestMoveSan || null;
 }

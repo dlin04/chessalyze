@@ -32,6 +32,7 @@ A move is classified by how much of that chance the player lost, using [Chess.co
 
 | Classification | Winning chance lost      |
 | -------------- | ------------------------ |
+| Book           | known opening, ≤ 5%      |
 | Best           | matches stockfish output |
 | Great          | ≤ 2%                     |
 | Good           | ≤ 5%                     |
@@ -39,6 +40,7 @@ A move is classified by how much of that chance the player lost, using [Chess.co
 | Mistake        | ≤ 20%                    |
 | Blunder        | > 20%                    |
 
+- **Book**: The move reaches a position in [Lichess's list of openings](https://github.com/lichess-org/chess-openings), and isn't weaker than Good. Rebuild the list with `node scripts/build-openings.mjs`.
 - **Best**: User played the engine's top move.
 - **Great/Good**: User's move is nearly as strong as the best move.
 - **Inaccuracy**: Small but non-trivial mistake.
