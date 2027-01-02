@@ -3,6 +3,7 @@ export type MoveClassification =
   | "best"
   | "great"
   | "good"
+  | "miss"
   | "inaccuracy"
   | "mistake"
   | "blunder";
@@ -20,6 +21,7 @@ export interface PlayerMoveStats {
   best: number;
   great: number;
   good: number;
+  miss: number;
   inaccuracy: number;
   mistake: number;
   blunder: number;

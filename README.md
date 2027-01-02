@@ -36,6 +36,7 @@ A move is classified by how much of that chance the player lost, using [Chess.co
 | Best           | matches stockfish output |
 | Great          | ≤ 2%                     |
 | Good           | ≤ 5%                     |
+| Miss           | short checkmate let go   |
 | Inaccuracy     | ≤ 10%                    |
 | Mistake        | ≤ 20%                    |
 | Blunder        | > 20%                    |
@@ -43,6 +44,7 @@ A move is classified by how much of that chance the player lost, using [Chess.co
 - **Book**: The move reaches a position in [Lichess's list of openings](https://github.com/lichess-org/chess-openings), and isn't weaker than Good. Rebuild the list with `node scripts/build-openings.mjs`.
 - **Best**: User played the engine's top move.
 - **Great/Good**: User's move is nearly as strong as the best move.
+- **Miss**: The player had a forced checkmate in 5 moves or fewer and let it go. Mistake and Blunder take priority.
 - **Inaccuracy**: Small but non-trivial mistake.
 - **Mistake**: Significant error, but not losing.
 - **Blunder**: Major error, likely losing the game.

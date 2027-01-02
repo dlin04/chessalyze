@@ -13,7 +13,7 @@ function game(classification?: MoveClassification): PositionEvaluation[] {
   ];
 }
 
-test.each(["good", "inaccuracy", "mistake", "blunder"] as const)(
+test.each(["good", "miss", "inaccuracy", "mistake", "blunder"] as const)(
   "a %s move shows what was missed",
   (classification) => {
     expect(missedMove(game(classification), 1)).toBe("Nf3");
